@@ -76,17 +76,18 @@ jobs:
       - name: Package unsigned IPA
         working-directory: rn-apps/ios
         run: |
-          APP_PATH="$PWD/build/nativeApp.xcarchive/Products/Applications/nativeApp.app"
+          BUILD_DIR="$PWD/build"
+          APP_PATH="$BUILD_DIR/nativeApp.xcarchive/Products/Applications/nativeApp.app"
           if [ ! -d "$APP_PATH" ]; then
             echo "App bundle not found: $APP_PATH"
-            ls -R "$PWD/build/nativeApp.xcarchive/Products" || true
+            ls -R "$BUILD_DIR/nativeApp.xcarchive/Products" || true
             exit 1
           fi
-          rm -rf "$PWD/build/ipa" && mkdir -p "$PWD/build/ipa/Payload"
-          cp -R "$APP_PATH" "$PWD/build/ipa/Payload/"
-          cd "$PWD/build/ipa"
-          zip -qry "$PWD/build/nativeApp-unsigned.ipa" Payload
-          ls -lh "$PWD/build/nativeApp-unsigned.ipa"
+          rm -rf "$BUILD_DIR/ipa" && mkdir -p "$BUILD_DIR/ipa/Payload"
+          cp -R "$APP_PATH" "$BUILD_DIR/ipa/Payload/"
+          cd "$BUILD_DIR/ipa"
+          zip -qry "$BUILD_DIR/nativeApp-unsigned.ipa" Payload
+          ls -lh "$BUILD_DIR/nativeApp-unsigned.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
