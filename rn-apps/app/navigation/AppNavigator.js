@@ -1,11 +1,12 @@
 import React, {useEffect} from "react";
 import {SafeAreaProvider, useSafeAreaInsets} from "react-native-safe-area-context";
-import {StatusBar, View} from "react-native";
+import {Platform, StatusBar, View} from "react-native";
 import NavigationService from './NavigationService';
 import {createStackNavigator} from "@react-navigation/stack";
 import {createBottomTabNavigator} from "@react-navigation/bottom-tabs";
 import {NavigationContainer} from "@react-navigation/native";
 import TabIcon from "../components/widget/TabIcon";
+import IosGlassTabBar from "../components/widget/IosGlassTabBar";
 
 import TaskPage from "../components/task/TaskPage";
 import AttendancePage from "../components/attendance/AttendancePage";
@@ -23,6 +24,9 @@ const Stack = createStackNavigator();
 // 底部导航
 const Tab = createBottomTabNavigator();
 
+// iOS 浮空玻璃胶囊底栏（提取到组件外，避免每次渲染生成新组件类型）
+const renderIosGlassTabBar = (props) => <IosGlassTabBar {...props} />;
+
 // Tab 导航：事务 / 考勤 / 财账 / 聊天 / 我的
 function MainTabScreen() {
     // Android 15+ 强制沉浸式：底栏需自行叠加系统导航栏安全区，才能贴合屏幕底部
@@ -33,9 +37,13 @@ function MainTabScreen() {
     // 每次进入 App 主界面及从后台回到前台时，增量拉取站内消息并弹本地通知
     useEffect(() => startMessageSync(), []);
 
+    const isIOS = Platform.OS === 'ios';
+
     return (
         <Tab.Navigator
             initialRouteName="TaskPage"
+            // iOS 26/27 风格浮空玻璃胶囊底栏（仅 iOS 启用）；Android 保持白底默认底栏
+            {...(isIOS ? {tabBar: renderIosGlassTabBar} : {})}
             screenOptions={{
                 // 去掉顶部黑色标题栏，页面内容自行避让状态栏
                 headerShown: false,
@@ -43,15 +51,19 @@ function MainTabScreen() {
                     paddingTop: insets.top + 8,
                     backgroundColor: '#f4f6fb',
                 },
-                tabBarStyle: {
-                    height: 54 + barPaddingBottom,
-                    backgroundColor: '#ffffff',
-                    borderTopColor: '#e9ecf3',
-                    borderTopWidth: 1,
-                    paddingTop: 2,
-                    paddingBottom: barPaddingBottom,
-                    elevation: 0,
-                },
+                ...(isIOS
+                    ? {}
+                    : {
+                        tabBarStyle: {
+                            height: 54 + barPaddingBottom,
+                            backgroundColor: '#ffffff',
+                            borderTopColor: '#e9ecf3',
+                            borderTopWidth: 1,
+                            paddingTop: 2,
+                            paddingBottom: barPaddingBottom,
+                            elevation: 0,
+                        },
+                    }),
                 tabBarShowLabel: false,
                 tabBarHideOnKeyboard: true,
             }}
