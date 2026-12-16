@@ -15,6 +15,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {messageApi} from '../../api';
 import {syncMessages} from '../../utils/messageCenter';
+import {onRealtimeMessage} from '../../utils/realtime';
 
 const formatTime = (value) => {
     if (!value) {
@@ -69,10 +70,16 @@ export default function SystemNoticePage({navigation}) {
         }
     }, []);
 
-    // 进入页面或从后台返回时刷新
+    // 进入页面时加载；页面聚焦期间收到系统通知推送即时刷新
     useFocusEffect(
         useCallback(() => {
             loadMessages();
+            const offRealtime = onRealtimeMessage((event) => {
+                if (event?.type === 'system_message') {
+                    loadMessages();
+                }
+            });
+            return () => offRealtime();
         }, [loadMessages]),
     );
 

@@ -11,6 +11,7 @@ import {
     storage,
 } from './storage';
 import {sendLocalNotification} from './NotificationHelper';
+import {connectRealtime, onRealtimeMessage, stopRealtime} from './realtime';
 
 const CURSOR_PREFIX = 'last_receiver_id_';
 const PAGE_SIZE = 100;
@@ -102,18 +103,26 @@ export const syncMessages = async ({notify = true} = {}) => {
 };
 
 /**
- * 启动消息同步：立即拉取一次，App 从后台回到前台时再次拉取，
- * 并且前台期间每 15 秒增量拉取，新通知无需手动刷新即可弹出。
- * 返回清理函数，用于页面卸载时取消监听。
+ * 启动消息同步：立即拉取一次，建立 WebSocket 实时连接；
+ * 收到 system_message 推送时立即增量同步并弹通知；
+ * 另保留 15 秒轮询与回前台同步作为兜底。
+ * 返回清理函数，用于页面卸载时取消监听并断开实时连接。
  */
 export const startMessageSync = () => {
     if (appStateSubscription) {
         return () => {};
     }
     syncMessages();
+    connectRealtime();
+    const offRealtime = onRealtimeMessage((event) => {
+        if (event?.type === 'system_message') {
+            syncMessages({notify: true});
+        }
+    });
     appStateSubscription = AppState.addEventListener('change', (state) => {
         if (state === 'active') {
             syncMessages();
+            connectRealtime();
         }
     });
     const timer = setInterval(() => {
@@ -123,6 +132,8 @@ export const startMessageSync = () => {
     }, 15000);
     return () => {
         clearInterval(timer);
+        offRealtime();
+        stopRealtime();
         if (appStateSubscription) {
             appStateSubscription.remove();
             appStateSubscription = null;

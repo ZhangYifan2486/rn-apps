@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {chatApi, messageApi} from '../../api';
+import {isRealtimeConnected, onRealtimeMessage} from '../../utils/realtime';
 
 const formatTime = (value) => {
     if (!value) {
@@ -106,15 +107,26 @@ export default function ChatPage({navigation}) {
     }, []);
 
     // 每次回到聊天 Tab（包括从会话页/系统通知页返回）时刷新列表与未读状态；
-    // 页面停留期间每 3 秒静默轮询，新消息/未读数无需手动刷新即可更新
+    // 停留期间 WebSocket 推送到达立即静默刷新，WebSocket 未连接时每 3 秒轮询兜底
     useFocusEffect(
         useCallback(() => {
             loadConversations();
             loadSystemSummary();
+            const refreshSilently = () => {
+                loadConversations(false, true);
+                loadSystemSummary();
+            };
+            const offRealtime = onRealtimeMessage((event) => {
+                if (
+                    event?.type === 'chat_message' ||
+                    event?.type === 'system_message'
+                ) {
+                    refreshSilently();
+                }
+            });
             const timer = setInterval(() => {
-                if (AppState.currentState === 'active') {
-                    loadConversations(false, true);
-                    loadSystemSummary();
+                if (AppState.currentState === 'active' && !isRealtimeConnected()) {
+                    refreshSilently();
                 }
             }, 3000);
             const appStateSub = AppState.addEventListener('change', (state) => {
@@ -124,6 +136,7 @@ export default function ChatPage({navigation}) {
                 }
             });
             return () => {
+                offRealtime();
                 clearInterval(timer);
                 appStateSub?.remove?.();
             };

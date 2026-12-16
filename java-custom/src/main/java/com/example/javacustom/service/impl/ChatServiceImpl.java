@@ -18,6 +18,7 @@ import com.example.javacustom.mapper.SysStaffMapper;
 import com.example.javacustom.service.ChatService;
 import com.example.javacustom.support.ApiResponse;
 import com.example.javacustom.support.BusinessException;
+import com.example.javacustom.websocket.MessageWebSocketHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,7 @@ public class ChatServiceImpl implements ChatService {
     private final BizChatConversationMapper conversationMapper;
     private final BizChatMessageMapper messageMapper;
     private final SysStaffMapper staffMapper;
+    private final MessageWebSocketHandler messageWebSocketHandler;
 
     @Override
     public List<ChatContactVo> contacts(String username, String userType) {
@@ -214,7 +216,25 @@ public class ChatServiceImpl implements ChatService {
         conversation.setUpdatedAt(now);
         conversationMapper.updateById(conversation);
 
-        return toMessageVo(message, me, loadStaffMap(List.of(me)));
+        // WebSocket 实时推送：接收方看到 mine=false，发送方其他在线设备看到 mine=true
+        String senderName = me;
+        Map<String, SysStaff> senderMap = loadStaffMap(List.of(senderName));
+        String peer = peerOf(conversation, me);
+        ChatMessageVo senderVo = toMessageVo(message, me, senderMap);
+        ChatMessageVo receiverVo = toMessageVo(message, peer, senderMap);
+        pushChatMessage(peer, conversation.getId(), receiverVo);
+        if (!me.equals(peer)) {
+            pushChatMessage(me, conversation.getId(), senderVo);
+        }
+        return senderVo;
+    }
+
+    private void pushChatMessage(String targetUsername, Long conversationId, ChatMessageVo message) {
+        Map<String, Object> event = new HashMap<>();
+        event.put("type", "chat_message");
+        event.put("conversationId", conversationId);
+        event.put("message", message);
+        messageWebSocketHandler.sendToUser(targetUsername, event);
     }
 
     private ChatConversationVo buildConversationVo(BizChatConversation conversation, String me,

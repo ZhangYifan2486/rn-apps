@@ -17,6 +17,7 @@ import {
 import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {chatApi} from '../../api';
+import {isRealtimeConnected, onRealtimeMessage} from '../../utils/realtime';
 
 const POLL_INTERVAL = 2000;
 
@@ -90,9 +91,45 @@ export default function ChatRoomPage({route, navigation}) {
         }
     }, [conversationId, scrollToBottom]);
 
-    // 增量轮询：拉取 afterId 之后的新消息（对方发来的会立即出现，无需手动刷新）
+    // 合并新消息（去重、按 id 排序），返回是否真的有新增
+    const mergeIncomingMessages = useCallback((incoming) => {
+        const list = (Array.isArray(incoming) ? incoming : []).filter(
+            (item) => item && item.id != null,
+        );
+        if (!list.length) {
+            return false;
+        }
+        const currentLast = lastIdRef.current;
+        const maxId = list.reduce(
+            (max, item) => Math.max(max, Number(item.id) || 0),
+            currentLast,
+        );
+        const hasNew = list.some((item) => (Number(item.id) || 0) > currentLast);
+        lastIdRef.current = Math.max(currentLast, maxId);
+        if (!hasNew) {
+            return false;
+        }
+        setMessages((prev) => {
+            const seen = new Set(prev.map((item) => item.id));
+            const fresh = list.filter((item) => !seen.has(item.id));
+            if (!fresh.length) {
+                return prev;
+            }
+            return [...prev, ...fresh].sort(
+                (a, b) => (Number(a.id) || 0) - (Number(b.id) || 0),
+            );
+        });
+        return true;
+    }, []);
+
+    // 兜底增量轮询：WebSocket 未连接时才轮询（afterId 只拉新消息）
     const pollNewMessages = useCallback(async () => {
-        if (!conversationId || pollingRef.current || sendingRef.current) {
+        if (
+            !conversationId ||
+            pollingRef.current ||
+            sendingRef.current ||
+            isRealtimeConnected()
+        ) {
             return;
         }
         const afterId = lastIdRef.current;
@@ -109,30 +146,18 @@ export default function ChatRoomPage({route, navigation}) {
             if (!list.length) {
                 return;
             }
-            const newLastId = list.reduce(
-                (max, item) => Math.max(max, Number(item?.id) || 0),
-                afterId,
-            );
-            lastIdRef.current = newLastId;
-            setMessages((prev) => {
-                const seen = new Set(prev.map((item) => item.id));
-                const added = list.filter((item) => !seen.has(item.id));
-                if (!added.length) {
-                    return prev;
-                }
-                return [...prev, ...added].sort(
-                    (a, b) => (Number(a.id) || 0) - (Number(b.id) || 0),
-                );
-            });
-            scrollToBottom(true);
+            if (mergeIncomingMessages(list)) {
+                scrollToBottom(true);
+            }
         } catch (e) {
             // 轮询失败静默忽略，避免打断当前会话
         } finally {
             pollingRef.current = false;
         }
-    }, [conversationId, scrollToBottom]);
+    }, [conversationId, mergeIncomingMessages, scrollToBottom]);
 
-    // 进入会话页时全量加载，页面聚焦期间定时增量轮询，离开页面自动停止
+    // 进入会话页时全量加载；聚焦期间通过 WebSocket 实时接收新消息，
+    // WebSocket 不可用时每 2 秒增量轮询兜底；离开页面自动停止
     useFocusEffect(
         useCallback(() => {
             if (!conversationId) {
@@ -141,6 +166,18 @@ export default function ChatRoomPage({route, navigation}) {
             }
             lastIdRef.current = 0;
             loadMessages(true);
+            const offRealtime = onRealtimeMessage((event) => {
+                if (
+                    event?.type !== 'chat_message' ||
+                    Number(event.conversationId) !== Number(conversationId) ||
+                    !event.message
+                ) {
+                    return;
+                }
+                if (mergeIncomingMessages([event.message])) {
+                    scrollToBottom(true);
+                }
+            });
             const timer = setInterval(() => {
                 if (AppState.currentState === 'active') {
                     pollNewMessages();
@@ -152,10 +189,17 @@ export default function ChatRoomPage({route, navigation}) {
                 }
             });
             return () => {
+                offRealtime();
                 clearInterval(timer);
                 appStateSub?.remove?.();
             };
-        }, [conversationId, loadMessages, pollNewMessages]),
+        }, [
+            conversationId,
+            loadMessages,
+            mergeIncomingMessages,
+            pollNewMessages,
+            scrollToBottom,
+        ]),
     );
 
     const handleSend = async () => {

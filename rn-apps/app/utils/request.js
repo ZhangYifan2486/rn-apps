@@ -5,7 +5,7 @@ import {getToken} from './storage';
 // 对接 Java 服务：
 // - Web 端走 Vite 代理（见 vite.config.mjs），使用相对路径
 // - 原生端（Android/iOS 真机与模拟器）统一使用本机局域网 IPv4 访问后端 8080 端口
-const API_BASE_URL = Platform.OS === 'web'
+export const API_BASE_URL = Platform.OS === 'web'
   ? ''
   : 'http://192.168.5.47:8080';
 

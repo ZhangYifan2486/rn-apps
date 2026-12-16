@@ -17,6 +17,7 @@ import com.example.javacustom.mapper.SysStaffMapper;
 import com.example.javacustom.service.MessageService;
 import com.example.javacustom.support.ApiResponse;
 import com.example.javacustom.support.BusinessException;
+import com.example.javacustom.websocket.MessageWebSocketHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +50,7 @@ public class MessageServiceImpl implements MessageService {
     private final BizMessageMapper messageMapper;
     private final BizMessageReceiverMapper receiverMapper;
     private final SysStaffMapper staffMapper;
+    private final MessageWebSocketHandler messageWebSocketHandler;
 
     @Override
     @Transactional
@@ -85,6 +87,7 @@ public class MessageServiceImpl implements MessageService {
         message.setCreatedAt(now);
         messageMapper.insert(message);
 
+        List<BizMessageReceiver> receiverRows = new ArrayList<>(recipients.size());
         for (String recipient : recipients) {
             BizMessageReceiver receiver = new BizMessageReceiver();
             receiver.setMessageId(message.getId());
@@ -93,6 +96,25 @@ public class MessageServiceImpl implements MessageService {
             receiver.setReadFlag(0);
             receiver.setCreatedAt(now);
             receiverMapper.insert(receiver);
+            receiverRows.add(receiver);
+        }
+        // WebSocket 实时推送新系统通知（按接收人推送，payload 与 /api/messages/pull 返回结构一致）
+        for (BizMessageReceiver receiver : receiverRows) {
+            MessagePullVo vo = new MessagePullVo();
+            vo.setReceiverId(receiver.getId());
+            vo.setMessageId(message.getId());
+            vo.setTitle(message.getTitle());
+            vo.setContent(message.getContent());
+            vo.setType(message.getType());
+            vo.setBizType(message.getBizType());
+            vo.setBizId(message.getBizId());
+            vo.setSenderUsername(message.getSenderUsername());
+            vo.setRead(false);
+            vo.setCreatedAt(now);
+            Map<String, Object> event = new HashMap<>();
+            event.put("type", "system_message");
+            event.put("message", vo);
+            messageWebSocketHandler.sendToUser(receiver.getReceiverUsername(), event);
         }
         message.setReceiverCount((long) recipients.size());
         return message;
