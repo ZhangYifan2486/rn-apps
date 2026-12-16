@@ -7,6 +7,7 @@
 import React, {useCallback, useState} from 'react';
 import {
     ActivityIndicator,
+    AppState,
     Modal,
     RefreshControl,
     ScrollView,
@@ -64,21 +65,29 @@ export default function ChatPage({navigation}) {
     const [sysUnread, setSysUnread] = useState(0);
     const [sysPreview, setSysPreview] = useState(null);
 
-    const loadConversations = useCallback(async (refresh = false) => {
-        if (refresh) {
+    const loadConversations = useCallback(async (refresh = false, silent = false) => {
+        if (silent) {
+            // 后台静默刷新：不显示 loading，不因偶发失败覆盖已有列表
+        } else if (refresh) {
             setConvRefreshing(true);
         } else {
             setConvLoading(true);
         }
-        setConvError('');
+        if (!silent) {
+            setConvError('');
+        }
         try {
             const rows = await chatApi.conversations();
             setConversations(Array.isArray(rows) ? rows : []);
         } catch (e) {
-            setConvError(e?.message || '会话列表加载失败，请稍后重试');
+            if (!silent) {
+                setConvError(e?.message || '会话列表加载失败，请稍后重试');
+            }
         } finally {
-            setConvLoading(false);
-            setConvRefreshing(false);
+            if (!silent) {
+                setConvLoading(false);
+                setConvRefreshing(false);
+            }
         }
     }, []);
 
@@ -96,11 +105,28 @@ export default function ChatPage({navigation}) {
         }
     }, []);
 
-    // 每次回到聊天 Tab（包括从会话页/系统通知页返回）时刷新列表与未读状态
+    // 每次回到聊天 Tab（包括从会话页/系统通知页返回）时刷新列表与未读状态；
+    // 页面停留期间每 3 秒静默轮询，新消息/未读数无需手动刷新即可更新
     useFocusEffect(
         useCallback(() => {
             loadConversations();
             loadSystemSummary();
+            const timer = setInterval(() => {
+                if (AppState.currentState === 'active') {
+                    loadConversations(false, true);
+                    loadSystemSummary();
+                }
+            }, 3000);
+            const appStateSub = AppState.addEventListener('change', (state) => {
+                if (state === 'active') {
+                    loadConversations(false, true);
+                    loadSystemSummary();
+                }
+            });
+            return () => {
+                clearInterval(timer);
+                appStateSub?.remove?.();
+            };
         }, [loadConversations, loadSystemSummary]),
     );
 

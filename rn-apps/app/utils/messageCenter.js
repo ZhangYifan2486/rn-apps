@@ -102,7 +102,8 @@ export const syncMessages = async ({notify = true} = {}) => {
 };
 
 /**
- * 启动消息同步：立即拉取一次，并在 App 从后台回到前台时再次拉取。
+ * 启动消息同步：立即拉取一次，App 从后台回到前台时再次拉取，
+ * 并且前台期间每 15 秒增量拉取，新通知无需手动刷新即可弹出。
  * 返回清理函数，用于页面卸载时取消监听。
  */
 export const startMessageSync = () => {
@@ -115,7 +116,13 @@ export const startMessageSync = () => {
             syncMessages();
         }
     });
+    const timer = setInterval(() => {
+        if (AppState.currentState === 'active') {
+            syncMessages();
+        }
+    }, 15000);
     return () => {
+        clearInterval(timer);
         if (appStateSubscription) {
             appStateSubscription.remove();
             appStateSubscription = null;

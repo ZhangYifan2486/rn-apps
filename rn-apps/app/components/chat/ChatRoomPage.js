@@ -1,9 +1,10 @@
 /**
  * 一对一聊天会话页（独立 Stack 页面，不显示底部导航栏）
  */
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useRef, useState} from 'react';
 import {
     ActivityIndicator,
+    AppState,
     KeyboardAvoidingView,
     Platform,
     ScrollView,
@@ -13,8 +14,11 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {chatApi} from '../../api';
+
+const POLL_INTERVAL = 2000;
 
 const formatTime = (value) => {
     if (!value) {
@@ -48,6 +52,10 @@ export default function ChatRoomPage({route, navigation}) {
     const [error, setError] = useState('');
     const [input, setInput] = useState('');
     const scrollRef = useRef(null);
+    // 已加载/已发送的最大消息 ID，用于增量轮询新消息
+    const lastIdRef = useRef(0);
+    const pollingRef = useRef(false);
+    const sendingRef = useRef(false);
 
     const scrollToBottom = useCallback((animated = false) => {
         setTimeout(() => {
@@ -65,7 +73,12 @@ export default function ChatRoomPage({route, navigation}) {
         }
         try {
             const rows = await chatApi.messages(conversationId, {size: 100});
-            setMessages(Array.isArray(rows) ? rows : []);
+            const list = Array.isArray(rows) ? rows : [];
+            lastIdRef.current = list.reduce(
+                (max, item) => Math.max(max, Number(item?.id) || 0),
+                lastIdRef.current,
+            );
+            setMessages(list);
             setError('');
             scrollToBottom(false);
         } catch (e) {
@@ -77,9 +90,73 @@ export default function ChatRoomPage({route, navigation}) {
         }
     }, [conversationId, scrollToBottom]);
 
-    useEffect(() => {
-        loadMessages(true);
-    }, [loadMessages]);
+    // 增量轮询：拉取 afterId 之后的新消息（对方发来的会立即出现，无需手动刷新）
+    const pollNewMessages = useCallback(async () => {
+        if (!conversationId || pollingRef.current || sendingRef.current) {
+            return;
+        }
+        const afterId = lastIdRef.current;
+        if (!afterId) {
+            return;
+        }
+        pollingRef.current = true;
+        try {
+            const rows = await chatApi.messages(conversationId, {
+                afterId,
+                size: 100,
+            });
+            const list = Array.isArray(rows) ? rows : [];
+            if (!list.length) {
+                return;
+            }
+            const newLastId = list.reduce(
+                (max, item) => Math.max(max, Number(item?.id) || 0),
+                afterId,
+            );
+            lastIdRef.current = newLastId;
+            setMessages((prev) => {
+                const seen = new Set(prev.map((item) => item.id));
+                const added = list.filter((item) => !seen.has(item.id));
+                if (!added.length) {
+                    return prev;
+                }
+                return [...prev, ...added].sort(
+                    (a, b) => (Number(a.id) || 0) - (Number(b.id) || 0),
+                );
+            });
+            scrollToBottom(true);
+        } catch (e) {
+            // 轮询失败静默忽略，避免打断当前会话
+        } finally {
+            pollingRef.current = false;
+        }
+    }, [conversationId, scrollToBottom]);
+
+    // 进入会话页时全量加载，页面聚焦期间定时增量轮询，离开页面自动停止
+    useFocusEffect(
+        useCallback(() => {
+            if (!conversationId) {
+                setLoading(false);
+                return undefined;
+            }
+            lastIdRef.current = 0;
+            loadMessages(true);
+            const timer = setInterval(() => {
+                if (AppState.currentState === 'active') {
+                    pollNewMessages();
+                }
+            }, POLL_INTERVAL);
+            const appStateSub = AppState.addEventListener('change', (state) => {
+                if (state === 'active') {
+                    pollNewMessages();
+                }
+            });
+            return () => {
+                clearInterval(timer);
+                appStateSub?.remove?.();
+            };
+        }, [conversationId, loadMessages, pollNewMessages]),
+    );
 
     const handleSend = async () => {
         const content = input.trim();
@@ -87,10 +164,17 @@ export default function ChatRoomPage({route, navigation}) {
             return;
         }
         setSending(true);
+        sendingRef.current = true;
         setError('');
         try {
             const sent = await chatApi.sendMessage(conversationId, content);
             setInput('');
+            if (sent?.id != null) {
+                lastIdRef.current = Math.max(
+                    lastIdRef.current,
+                    Number(sent.id) || 0,
+                );
+            }
             setMessages((prev) =>
                 prev.some((item) => item.id === sent.id) ? prev : [...prev, sent],
             );
@@ -98,6 +182,7 @@ export default function ChatRoomPage({route, navigation}) {
         } catch (e) {
             setError(e?.message || '消息发送失败，请稍后重试');
         } finally {
+            sendingRef.current = false;
             setSending(false);
         }
     };
