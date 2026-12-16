@@ -1,6 +1,13 @@
 import { Platform } from 'react-native';
 import PushNotification from 'react-native-push-notification';
 
+// iOS 需先初始化并申请通知权限（Android 仍走下方 createChannel，不受影响）
+if (Platform.OS === 'ios') {
+  PushNotification.configure({
+    requestPermissions: true,
+  });
+}
+
 // 创建通知渠道（Android 8.0+ 必需）
 PushNotification.createChannel(
   {
