@@ -4,13 +4,10 @@ import {getToken} from './storage';
 
 // 对接 Java 服务：
 // - Web 端走 Vite 代理（见 vite.config.mjs），使用相对路径
-// - Android 模拟器通过 10.0.2.2 访问宿主机
-// - 其他原生平台默认 localhost；真机调试请改为电脑的局域网 IP
+// - 原生端（Android/iOS 真机与模拟器）统一使用本机局域网 IPv4 访问后端 8080 端口
 const API_BASE_URL = Platform.OS === 'web'
   ? ''
-  : Platform.OS === 'android'
-    ? 'http://10.0.2.2:8080'
-    : 'http://localhost:8080';
+  : 'http://192.168.5.47:8080';
 
 const request = axios.create({
   baseURL: API_BASE_URL,
