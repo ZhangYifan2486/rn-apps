@@ -1,0 +1,7 @@
+{
+    "window.zoomLevel": 0.8,
+    "maven.settingsFile": "${workspaceFolder}/settings.xml",
+    "java.configuration.maven.userSettings": "${workspaceFolder}/settings.xml",
+    "java.configuration.maven.globalSettings": "D:/other/apache-maven-3.9.12/conf/settings.xml",
+    "java.configuration.updateBuildConfiguration": "interactive"
+}

@@ -1,0 +1,70 @@
+{
+	"pages": [
+		{
+			"path": "pages/apply/index",
+			"style": {
+				"navigationBarTitleText": "来访申请"
+			}
+		},
+		{
+			"path": "pages/mine/index",
+			"style": {
+				"navigationBarTitleText": "我的"
+			}
+		},
+		{
+			"path": "pages/apply/list",
+			"style": {
+				"navigationBarTitleText": "我的申请",
+				"enablePullDownRefresh": true,
+				"backgroundTextStyle": "dark"
+			}
+		},
+		{
+			"path": "pages/apply/detail",
+			"style": {
+				"navigationBarTitleText": "申请详情"
+			}
+		},
+		{
+			"path": "pages/mine/car",
+			"style": {
+				"navigationBarTitleText": "我的车牌号"
+			}
+		},
+		{
+			"path": "pages/help/help",
+			"style": {
+				"navigationBarTitleText": "帮助说明"
+			}
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "white",
+		"navigationBarTitleText": "访客通行",
+		"navigationBarBackgroundColor": "#2b6cb0",
+		"backgroundColor": "#f5f6f8"
+	},
+	"tabBar": {
+		"color": "#8a8f99",
+		"selectedColor": "#2b6cb0",
+		"backgroundColor": "#ffffff",
+		"borderStyle": "black",
+		"list": [
+			{
+				"pagePath": "pages/apply/index",
+				"text": "申请"
+			},
+			{
+				"pagePath": "pages/mine/index",
+				"text": "我的"
+			}
+		]
+	},
+	"easycom": {
+		"autoscan": true,
+		"custom": {
+			"^vi-(.*)": "@/components/vi-$1/vi-$1.vue"
+		}
+	}
+}

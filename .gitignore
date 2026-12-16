@@ -1,0 +1,36 @@
+/mysql-8.0.46-winx64/
+
+java-custom/repo/
+java-custom/target/
+
+rn-apps/node_modules/
+rn-apps/android/.gradle/
+rn-apps/app/.externalNativeBuild/
+rn-apps/ios/build/
+rn-apps/android/build/
+rn-apps/android/app/build/
+rn-apps/android/app/cxx./
+
+wx-uniapp/node_modules/
+
+vue3-admin/node_modules/
+vue3-admin/dist/
+vue3-admin/.env*
+!vue3-admin/.env.example
+# 运行时生成文件（请求日志、上传图片、Redis 快照、JVM 崩溃日志）
+*hs_err_pid*.log
+hs_err_pid*.log
+replay_pid*.log
+*.rdb
+public/requestLog/
+public/property-icons/
+java-custom/public/requestLog/
+java-custom/public/property-icons/
+java-custom/public/images/
+java-custom/src/main/resources/application.yml
+
+# 本机模拟器启动脚本
+/androidEm.bat
+
+# 小程序构建产物（由源码重新构建生成）
+wx-uniapp/dist/

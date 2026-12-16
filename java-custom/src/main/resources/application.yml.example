@@ -1,0 +1,123 @@
+# 应用配置示例：复制为 application.yml 后填入真实值
+# application.yml 已被 .gitignore 忽略，请勿将真实密码/密钥提交到仓库
+
+spring:
+  application:
+    name: java-custom
+
+  # 默认使用 MySQL；切换达梦时改成下面注释里的配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 注意：这里必须写 [::1]（IPv6 回环）而不能写 localhost / 127.0.0.1。
+    # 本机 127.0.0.1:3306 被 phpstudy 自带的 MySQL 占用，写 localhost 时驱动会解析成 IPv4 从而连错实例；
+    # 用 [::1] 才会连到 D:\desktop\yifan-word\mysql-8.0.46-winx64 这个实例。
+    url: jdbc:mysql://192.168.5.4:3306/java_custom?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: your-mysql-password
+    # 达梦数据库切换示例：
+    # driver-class-name: dm.jdbc.driver.DmDriver
+    # url: jdbc:dm://localhost:5236
+    # username: SYSDBA
+    # password: SYSDBA
+    hikari:
+      # 连接池名字固定，便于在日志里区分是不是同一个池（默认叫 HikariPool-N）
+      pool-name: JavaCustomHikariPool
+      # 拿不到连接时 5 秒快速失败，不用等默认的 30 秒
+      connection-timeout: 5000
+      # 建连语句与空闲连接检测，能更快暴露网络/认证问题
+      validation-timeout: 3000
+      maximum-pool-size: 10
+      minimum-idle: 5
+
+  # Redis 配置：用于缓存登录 token
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      # password:
+      timeout: 5000ms
+
+  # Spring AI：Agent 的模型地址/API Key/模型名运行时从 sys_agent_config 读取，
+  # 这里关闭 OpenAI 自动配置，避免未配置默认 api-key 时启动失败。
+  ai:
+    model:
+      chat: none
+      embedding: none
+      image: none
+      moderation: none
+      audio:
+        speech: none
+        transcription: none
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  mapper-locations: classpath:/mapper/**/*.xml
+  type-aliases-package: com.example.javacustom.entity
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+server:
+  port: 8080
+
+# 日志级别：排查数据库连接问题时把 Hikari 调到 DEBUG，问题解决后可删掉这段
+logging:
+  level:
+    com.zaxxer.hikari: DEBUG
+
+# 应用自定义配置
+app:
+  exception:
+    # 异常响应 info 中是否附带堆栈：开发环境 true 方便排查，生产建议 false
+    include-stacktrace: true
+
+  # 微信小程序配置（用于 code 换取 openid）
+  wechat:
+    # 小程序 AppID，替换为你自己的：https://mp.weixin.qq.com -> 开发管理 -> 开发设置
+    appid: your-wechat-appid
+    # 小程序 AppSecret
+    secret: your-wechat-appsecret
+
+  # 安全相关配置
+  security:
+    # JWT 配置
+    jwt:
+      # 签名密钥：至少 32 个字符（HS256 要求），生产环境务必替换为自己的随机值
+      secret: "replace-with-your-own-random-jwt-secret-at-least-32-chars"
+      # token 有效期（小时），同时决定 Redis 中会话缓存时长
+      expire-hours: 24
+      # 签发者标识
+      issuer: java-custom
+    # 密码策略（新增/修改密码时校验）
+    password:
+      min-length: 6
+      max-length: 64
+      # 是否要求同时包含字母和数字
+      require-complexity: false
+      # PBKDF2 迭代次数：越大越安全，登录越慢
+      iterations: 100000
+    # 登录防爆破
+    login:
+      # 连续失败多少次后锁定账号
+      max-fail-count: 5
+      # 锁定时长（分钟），同时也是失败计数的统计窗口
+      lock-minutes: 15
+    # 安全响应头
+    headers:
+      enabled: true
+      frame-options: DENY
+      referrer-policy: no-referrer
+
+# 接口文档（Swagger UI）配置
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  packages-to-scan: com.example.javacustom.controller

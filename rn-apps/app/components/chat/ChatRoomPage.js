@@ -1,0 +1,448 @@
+/**
+ * 一对一聊天会话页（独立 Stack 页面，不显示底部导航栏）
+ */
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {chatApi} from '../../api';
+
+const formatTime = (value) => {
+    if (!value) {
+        return '';
+    }
+    const date = new Date(String(value).replace(' ', 'T'));
+    if (Number.isNaN(date.getTime())) {
+        return String(value).replace('T', ' ').slice(5, 16);
+    }
+    const pad = (num) => String(num).padStart(2, '0');
+    return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+        date.getHours(),
+    )}:${pad(date.getMinutes())}`;
+};
+
+const avatarText = (name) => {
+    const text = String(name || '?').trim();
+    return text ? text.slice(0, 1) : '?';
+};
+
+export default function ChatRoomPage({route, navigation}) {
+    const insets = useSafeAreaInsets();
+    const conversation = route?.params?.conversation || null;
+    const conversationId = conversation?.id;
+    const peerName = conversation?.peerName || conversation?.peerUsername || '聊天';
+    const peerSubtitle = conversation?.peerDept || conversation?.peerUsername || '';
+
+    const [messages, setMessages] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [sending, setSending] = useState(false);
+    const [error, setError] = useState('');
+    const [input, setInput] = useState('');
+    const scrollRef = useRef(null);
+
+    const scrollToBottom = useCallback((animated = false) => {
+        setTimeout(() => {
+            scrollRef.current?.scrollToEnd({animated});
+        }, 60);
+    }, []);
+
+    const loadMessages = useCallback(async (showLoading = true) => {
+        if (!conversationId) {
+            setLoading(false);
+            return;
+        }
+        if (showLoading) {
+            setLoading(true);
+        }
+        try {
+            const rows = await chatApi.messages(conversationId, {size: 100});
+            setMessages(Array.isArray(rows) ? rows : []);
+            setError('');
+            scrollToBottom(false);
+        } catch (e) {
+            setError(e?.message || '消息加载失败，请稍后重试');
+        } finally {
+            if (showLoading) {
+                setLoading(false);
+            }
+        }
+    }, [conversationId, scrollToBottom]);
+
+    useEffect(() => {
+        loadMessages(true);
+    }, [loadMessages]);
+
+    const handleSend = async () => {
+        const content = input.trim();
+        if (!content || sending || !conversationId) {
+            return;
+        }
+        setSending(true);
+        setError('');
+        try {
+            const sent = await chatApi.sendMessage(conversationId, content);
+            setInput('');
+            setMessages((prev) =>
+                prev.some((item) => item.id === sent.id) ? prev : [...prev, sent],
+            );
+            scrollToBottom(true);
+        } catch (e) {
+            setError(e?.message || '消息发送失败，请稍后重试');
+        } finally {
+            setSending(false);
+        }
+    };
+
+    return (
+        <KeyboardAvoidingView
+            style={styles.container}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+            <View style={[styles.header, {paddingTop: insets.top + 8}]}>
+                <TouchableOpacity
+                    style={styles.backButton}
+                    onPress={() => navigation.goBack()}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.backText}>‹ 返回</Text>
+                </TouchableOpacity>
+                <View style={styles.titleWrap}>
+                    <Text style={styles.title} numberOfLines={1}>
+                        {peerName}
+                    </Text>
+                    {peerSubtitle ? (
+                        <Text style={styles.subtitle} numberOfLines={1}>
+                            {peerSubtitle}
+                        </Text>
+                    ) : null}
+                </View>
+                <TouchableOpacity
+                    style={styles.refreshButton}
+                    onPress={() => loadMessages(false)}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.refreshText}>刷新</Text>
+                </TouchableOpacity>
+            </View>
+
+            {!conversationId ? (
+                <View style={styles.centerBox}>
+                    <Text style={styles.emptyTitle}>会话信息缺失</Text>
+                    <TouchableOpacity
+                        style={styles.backListButton}
+                        onPress={() => navigation.goBack()}
+                        activeOpacity={0.85}
+                    >
+                        <Text style={styles.backListText}>返回会话列表</Text>
+                    </TouchableOpacity>
+                </View>
+            ) : (
+                <>
+                    {error ? <Text style={styles.errorText}>{error}</Text> : null}
+                    <ScrollView
+                        ref={scrollRef}
+                        style={styles.body}
+                        contentContainerStyle={[
+                            styles.content,
+                            !messages.length && styles.contentEmpty,
+                        ]}
+                        keyboardShouldPersistTaps="handled"
+                    >
+                        {loading && !messages.length ? (
+                            <View style={styles.centerBox}>
+                                <ActivityIndicator size="small" color="#4f6ef7" />
+                                <Text style={styles.centerText}>正在读取消息…</Text>
+                            </View>
+                        ) : null}
+                        {!loading && !messages.length ? (
+                            <View style={styles.centerBox}>
+                                <Text style={styles.emptyTitle}>还没有消息</Text>
+                                <Text style={styles.centerText}>
+                                    发一条消息，开始与{peerName}聊天吧
+                                </Text>
+                            </View>
+                        ) : null}
+                        {messages.map((msg) => (
+                            <View
+                                key={msg.id}
+                                style={[
+                                    styles.bubbleRow,
+                                    msg.mine ? styles.bubbleRowMine : styles.bubbleRowPeer,
+                                ]}
+                            >
+                                {!msg.mine ? (
+                                    <View style={styles.peerAvatar}>
+                                        <Text style={styles.peerAvatarText}>
+                                            {avatarText(msg.senderName || msg.senderUsername)}
+                                        </Text>
+                                    </View>
+                                ) : null}
+                                <View
+                                    style={[
+                                        styles.bubble,
+                                        msg.mine ? styles.bubbleMine : styles.bubblePeer,
+                                    ]}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.bubbleText,
+                                            msg.mine ? styles.bubbleTextMine : styles.bubbleTextPeer,
+                                        ]}
+                                    >
+                                        {msg.content}
+                                    </Text>
+                                    <Text
+                                        style={[
+                                            styles.bubbleTime,
+                                            msg.mine ? styles.bubbleTimeMine : styles.bubbleTimePeer,
+                                        ]}
+                                    >
+                                        {formatTime(msg.createdAt)}
+                                    </Text>
+                                </View>
+                            </View>
+                        ))}
+                    </ScrollView>
+
+                    <View
+                        style={[
+                            styles.composerRow,
+                            {paddingBottom: Math.max(insets.bottom, 10)},
+                        ]}
+                    >
+                        <TextInput
+                            style={styles.composerInput}
+                            value={input}
+                            onChangeText={setInput}
+                            placeholder="输入消息内容…"
+                            placeholderTextColor="#94a3b8"
+                            maxLength={2000}
+                            multiline
+                            editable={!sending}
+                        />
+                        <TouchableOpacity
+                            style={[
+                                styles.sendButton,
+                                (!input.trim() || sending) && styles.sendButtonDisabled,
+                            ]}
+                            disabled={!input.trim() || sending}
+                            onPress={handleSend}
+                            activeOpacity={0.85}
+                        >
+                            <Text style={styles.sendButtonText}>
+                                {sending ? '发送中' : '发送'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                </>
+            )}
+        </KeyboardAvoidingView>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#f4f6fb',
+    },
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 12,
+        paddingBottom: 10,
+        backgroundColor: '#24292e',
+    },
+    backButton: {
+        paddingVertical: 4,
+        paddingRight: 4,
+    },
+    backText: {
+        fontSize: 13.5,
+        fontWeight: '700',
+        color: '#93c5fd',
+    },
+    titleWrap: {
+        flex: 1,
+        minWidth: 0,
+    },
+    title: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#efefef',
+    },
+    subtitle: {
+        marginTop: 2,
+        fontSize: 11,
+        color: '#94a3b8',
+    },
+    refreshButton: {
+        paddingVertical: 6,
+        paddingHorizontal: 6,
+    },
+    refreshText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#93c5fd',
+    },
+    errorText: {
+        marginHorizontal: 14,
+        marginTop: 8,
+        fontSize: 12,
+        color: '#b91c1c',
+    },
+    body: {
+        flex: 1,
+    },
+    content: {
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        gap: 10,
+    },
+    contentEmpty: {
+        flexGrow: 1,
+        justifyContent: 'center',
+    },
+    centerBox: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 24,
+        paddingVertical: 24,
+        gap: 8,
+    },
+    centerText: {
+        fontSize: 12.5,
+        color: '#64748b',
+        lineHeight: 19,
+        textAlign: 'center',
+    },
+    emptyTitle: {
+        fontSize: 15,
+        fontWeight: '800',
+        color: '#0f172a',
+    },
+    backListButton: {
+        marginTop: 8,
+        borderRadius: 12,
+        backgroundColor: '#4f6ef7',
+        paddingHorizontal: 16,
+        paddingVertical: 9,
+    },
+    backListText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+    bubbleRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        gap: 6,
+    },
+    bubbleRowMine: {
+        justifyContent: 'flex-end',
+    },
+    bubbleRowPeer: {
+        justifyContent: 'flex-start',
+    },
+    peerAvatar: {
+        width: 28,
+        height: 28,
+        borderRadius: 10,
+        backgroundColor: '#e0e7ff',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    peerAvatarText: {
+        fontSize: 11.5,
+        fontWeight: '800',
+        color: '#4f6ef7',
+    },
+    bubble: {
+        maxWidth: '76%',
+        borderRadius: 14,
+        paddingHorizontal: 11,
+        paddingVertical: 8,
+    },
+    bubbleMine: {
+        backgroundColor: '#4f6ef7',
+        borderBottomRightRadius: 4,
+    },
+    bubblePeer: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#e9ecf3',
+        borderBottomLeftRadius: 4,
+    },
+    bubbleText: {
+        fontSize: 13.5,
+        lineHeight: 20,
+    },
+    bubbleTextMine: {
+        color: '#ffffff',
+    },
+    bubbleTextPeer: {
+        color: '#0f172a',
+    },
+    bubbleTime: {
+        marginTop: 5,
+        fontSize: 9.5,
+        alignSelf: 'flex-end',
+    },
+    bubbleTimeMine: {
+        color: 'rgba(255,255,255,0.78)',
+    },
+    bubbleTimePeer: {
+        color: '#94a3b8',
+    },
+    composerRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        gap: 8,
+        paddingHorizontal: 12,
+        paddingTop: 9,
+        backgroundColor: '#ffffff',
+        borderTopWidth: 1,
+        borderTopColor: '#e9ecf3',
+    },
+    composerInput: {
+        flex: 1,
+        minWidth: 0,
+        minHeight: 38,
+        maxHeight: 92,
+        borderRadius: 19,
+        borderWidth: 1,
+        borderColor: '#dbe3f0',
+        backgroundColor: '#f8fafc',
+        paddingHorizontal: 13,
+        paddingVertical: 9,
+        fontSize: 13.5,
+        lineHeight: 19,
+        color: '#0f172a',
+    },
+    sendButton: {
+        height: 38,
+        paddingHorizontal: 15,
+        borderRadius: 19,
+        backgroundColor: '#4f6ef7',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    sendButtonDisabled: {
+        opacity: 0.45,
+    },
+    sendButtonText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+});

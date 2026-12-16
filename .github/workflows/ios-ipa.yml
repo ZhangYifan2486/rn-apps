@@ -1,0 +1,97 @@
+name: Build iOS IPA (cloud)
+
+# 在 GitHub 的 macOS Runner 上云端打包 iOS 未签名 IPA。
+# 触发方式：Actions 页面手动运行，或推送到 master/main 分支。
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, main]
+    paths:
+      - 'rn-apps/**'
+      - '.github/workflows/ios-ipa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios-ipa:
+    name: Build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout (sparse)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: rn-apps
+          sparse-checkout-cone-mode: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: rn-apps/package-lock.json
+
+      - name: Show toolchain versions
+        run: |
+          xcodebuild -version
+          node -v
+          npm -v
+          ruby -v
+
+      - name: Install JS dependencies
+        working-directory: rn-apps
+        run: npm ci --legacy-peer-deps
+
+      - name: Install CocoaPods dependencies
+        working-directory: rn-apps/ios
+        run: |
+          if ! command -v pod >/dev/null 2>&1; then
+            sudo gem install cocoapods --no-document
+          fi
+          pod --version
+          pod install
+
+      - name: Archive (unsigned)
+        working-directory: rn-apps/ios
+        run: |
+          xcodebuild \
+            -workspace nativeApp.xcworkspace \
+            -scheme nativeApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$PWD/build/DerivedData" \
+            -archivePath "$PWD/build/nativeApp.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            clean archive
+
+      - name: Package unsigned IPA
+        working-directory: rn-apps/ios
+        run: |
+          APP_PATH="$PWD/build/nativeApp.xcarchive/Products/Applications/nativeApp.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "App bundle not found: $APP_PATH"
+            ls -R "$PWD/build/nativeApp.xcarchive/Products" || true
+            exit 1
+          fi
+          rm -rf "$PWD/build/ipa" && mkdir -p "$PWD/build/ipa/Payload"
+          cp -R "$APP_PATH" "$PWD/build/ipa/Payload/"
+          cd "$PWD/build/ipa"
+          zip -qry "$PWD/build/nativeApp-unsigned.ipa" Payload
+          ls -lh "$PWD/build/nativeApp-unsigned.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nativeApp-ipa-unsigned
+          path: rn-apps/ios/build/nativeApp-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14

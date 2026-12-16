@@ -1,0 +1,31 @@
+# 依赖与构建产物（不提交）
+node_modules/
+dist/
+.vite/
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/captures/
+android/local.properties
+android/*.iml
+*.apk
+*.aab
+*.hprof
+
+# iOS
+ios/build/
+ios/Pods/
+ios/*.xcworkspace/xcuserdata/
+ios/*.xcodeproj/xcuserdata/
+ios/.bundle/
+
+# IDE / 编辑器
+.idea/
+*.iml
+.vscode/
+*.log
+.DS_Store

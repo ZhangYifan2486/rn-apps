@@ -1,0 +1,124 @@
+/**
+ * 消息中心：进入 App / 回到前台时增量拉取站内消息并弹本地通知。
+ * 游标按职员用户名保存在 MMKV（last_receiver_id_<username>）。
+ */
+import {AppState, PermissionsAndroid, Platform} from 'react-native';
+import {messageApi, staffApi} from '../api';
+import {
+    getStaffUsername,
+    getToken,
+    setStaffUsername,
+    storage,
+} from './storage';
+import {sendLocalNotification} from './NotificationHelper';
+
+const CURSOR_PREFIX = 'last_receiver_id_';
+const PAGE_SIZE = 100;
+
+let syncing = false;
+let appStateSubscription = null;
+
+const cursorKey = (username) => `${CURSOR_PREFIX}${username}`;
+
+const readCursor = (username) => {
+    const value = storage.getNumber(cursorKey(username));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+};
+
+const writeCursor = (username, value) => {
+    if (value > 0) {
+        storage.set(cursorKey(username), value);
+    }
+};
+
+const resolveUsername = async () => {
+    let username = getStaffUsername();
+    if (username) {
+        return username;
+    }
+    try {
+        const me = await staffApi.me();
+        username = me?.username || '';
+        if (username) {
+            setStaffUsername(username);
+        }
+    } catch (e) {
+        // 获取用户信息失败时使用兜底 key，不阻断消息拉取
+    }
+    return username || 'staff';
+};
+
+const ensureNotificationPermission = async () => {
+    if (Platform.OS !== 'android' || Platform.Version < 33) {
+        return;
+    }
+    try {
+        await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+        );
+    } catch (e) {
+        // 忽略权限申请异常
+    }
+};
+
+export const syncMessages = async ({notify = true} = {}) => {
+    if (syncing || !getToken()) {
+        return [];
+    }
+    syncing = true;
+    try {
+        const username = await resolveUsername();
+        let afterId = readCursor(username);
+        const pulled = [];
+        let hasMore = true;
+        while (hasMore) {
+            const rows = await messageApi.pull({afterId, size: PAGE_SIZE});
+            const list = Array.isArray(rows) ? rows : [];
+            pulled.push(...list);
+            if (list.length) {
+                const last = list[list.length - 1];
+                if (last?.receiverId != null) {
+                    afterId = Math.max(afterId, Number(last.receiverId) || 0);
+                    writeCursor(username, afterId);
+                }
+            }
+            hasMore = list.length === PAGE_SIZE;
+        }
+        if (notify && pulled.length) {
+            await ensureNotificationPermission();
+            pulled.forEach((msg) => {
+                sendLocalNotification(msg.title || '系统消息', msg.content || '', {
+                    subText: msg.type === 'SYSTEM' ? '系统消息' : msg.type || '',
+                });
+            });
+        }
+        return pulled;
+    } catch (e) {
+        console.log('[MessageCenter] 拉取消息失败', e?.message || e);
+        return [];
+    } finally {
+        syncing = false;
+    }
+};
+
+/**
+ * 启动消息同步：立即拉取一次，并在 App 从后台回到前台时再次拉取。
+ * 返回清理函数，用于页面卸载时取消监听。
+ */
+export const startMessageSync = () => {
+    if (appStateSubscription) {
+        return () => {};
+    }
+    syncMessages();
+    appStateSubscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') {
+            syncMessages();
+        }
+    });
+    return () => {
+        if (appStateSubscription) {
+            appStateSubscription.remove();
+            appStateSubscription = null;
+        }
+    };
+};
