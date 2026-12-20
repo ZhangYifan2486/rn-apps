@@ -38,6 +38,29 @@ jobs:
           cache: npm
           cache-dependency-path: rn-apps/package-lock.json
 
+      - name: Select Xcode 26
+        run: |
+          # 默认的 Xcode 16.4 只带 iOS 18 SDK，无法启用 iOS 26 Liquid Glass；优先选择预装的 Xcode 26
+          for XCODE_APP in \
+            /Applications/Xcode_26.3.app \
+            /Applications/Xcode_26.2.app \
+            /Applications/Xcode_26.1.1.app \
+            /Applications/Xcode_26.0.1.app \
+            /Applications/Xcode_26*.app; do
+            if [ -d "$XCODE_APP" ]; then
+              sudo xcode-select -s "$XCODE_APP"
+              break
+            fi
+          done
+          XCODE_VERSION=$(xcodebuild -version)
+          echo "$XCODE_VERSION"
+          echo "$XCODE_VERSION" | grep -q "Xcode 26" || {
+            echo "Xcode 26 not found. Installed Xcode:"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          }
+          xcodebuild -showsdks | grep -i iphoneos || true
+
       - name: Show toolchain versions
         run: |
           xcodebuild -version
