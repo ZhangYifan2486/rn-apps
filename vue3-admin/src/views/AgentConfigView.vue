@@ -116,7 +116,7 @@ async function saveConfig() {
         <p class="eyebrow">AI AGENT</p>
         <h1>AI 助手配置</h1>
         <p class="page-description">
-          配置内置 AI 科技小人的模型接入参数与行为规则。批量审批、状态变更、归档等操作会在对话中先生成预览，由用户在界面确认后才会执行。
+          在「角色管理 → 配置菜单」开放业务子菜单，再到「角色管理 → AI 权限」分配可用操作。AI 将向所选模型发送相关业务数据，写入前需要确认。
         </p>
       </div>
       <div class="heading-actions">

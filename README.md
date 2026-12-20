@@ -165,10 +165,10 @@
 | `todo_management.sql` | 建 `biz_todo`（`task_id` 外键指向 `project_task.id`，删除事务时自动置空）+ 二级菜单「待办管理」（挂在「项目事务管理」下，sort 3）；需在 `project_task_management.sql` 之后执行 |
 | `nfc_menu.sql` | 二级菜单「NFC 管理」，挂在「财产管理」下 |
 | `situation_menu.sql` | 一级菜单「态势信息」（sort_order = -1，置顶） |
-| `agent_management.sql` | 建 `sys_agent_config`（含默认 DeepSeek 配置）与 `sys_agent_preview`；服务端启动时也会 `CREATE TABLE IF NOT EXISTS` 并初始化默认配置 |
+| `agent_management.sql` | 建 `sys_agent_config`（含默认 DeepSeek 配置）、`sys_agent_preview` 和 `sys_agent_role_permission`。服务端启动时也会 `CREATE TABLE IF NOT EXISTS` 并初始化默认配置 |
 | `agent_menu.sql` | 一级菜单「AI 助手配置」（sort_order = 0），并把原 sort 0 的「管理后台」后移为 1 |
 
-**注意**：`sys_admin`、`sys_staff`、`sys_role`、`login_log`、`visitor_apply`、`visit_form`、`nfc_device` 这 7 张基础表在本仓库**没有建表 SQL**（实体与 Mapper 已存在），来自既有数据库；本仓库 SQL 共建 29 张表（含 `biz_todo`）。
+**注意**：`sys_admin`、`sys_staff`、`sys_role`、`login_log`、`visitor_apply`、`visit_form`、`nfc_device` 这 7 张基础表在本仓库**没有建表 SQL**（实体与 Mapper 已存在），来自既有数据库；本仓库 SQL 共建 34 张表（含消息、聊天及 AI 权限表）。
 
 ### 3.2 数据表清单（共 36 张，含基础表）
 
@@ -241,12 +241,13 @@
 | `biz_inventory_log` | 出入库流水：inventory_id、sku/product_name/spec/color/size/warehouse/warehouse_location（冗余快照）、change_type（INCREASE/DECREASE）、quantity（绝对值）、before_quantity、after_quantity、operator、remark、created_at；索引 inventory_id、created_at；旧库缺少 remark 列需执行 `ALTER TABLE ... ADD COLUMN remark VARCHAR(500)` |
 | `biz_product` | 商品：sku(唯一)、name、main_image、front_url、back_url、inventory_id（普通索引，无外键）、remark、created_at、updated_at |
 
-#### AI 助手（2 张）
+#### AI 助手（3 张）
 
 | 表 | 说明 |
 |---|---|
 | `sys_agent_config` | 单行配置（id=1）：name、provider（openai-compatible）、base_url、api_key、model、system_prompt、temperature、max_tokens、max_tool_rounds、enabled、welcome_message；默认 DeepSeek：`https://api.deepseek.com/v1` + `deepseek-chat` |
-| `sys_agent_preview` | 批量操作预览：conversation_id、owner_username、owner_user_type、action、title、summary、payload/items/result（JSON）、status（PENDING/EXECUTED/CANCELLED/EXPIRED）、created_at、expires_at、executed_at；索引 owner_username、conversation_id |
+| `sys_agent_role_permission` | 按角色存储 AI 授权。主键为 `role_id`，`grants_json` 保存子菜单路由和操作类型的组合 |
+| `sys_agent_preview` | 批量操作预览：conversation_id、owner_username、owner_user_type、action、title、summary、payload/items/result（JSON）、status（PENDING/PROCESSING/EXECUTED/CANCELLED/EXPIRED）、created_at、expires_at、executed_at；索引 owner_username、conversation_id |
 
 ### 3.3 字典项（`sys_dict`）
 
@@ -543,8 +544,10 @@
 | GET | `/api/agent/config` | 读取完整配置（仅系统管理员，API Key 脱敏） |
 | PUT | `/api/agent/config` | 保存配置（Key 留空或含 `****` 保持原值） |
 | POST | `/api/agent/chat` | 对话 + 工具调用：`{ conversationId, message, history, attachments }`，返回回复与待确认预览 |
+| GET | `/api/agent/roles/{roleId}/permissions` | 系统管理员读取角色可见子菜单、支持的操作和当前授权 |
+| PUT | `/api/agent/roles/{roleId}/permissions` | 系统管理员整体保存授权，如 `[{"route":"inventory","action":"READ"}]`。空数组关闭该角色的全部 AI 业务操作 |
 | GET | `/api/agent/previews/{id}` | 查看预览详情（仅创建人） |
-| POST | `/api/agent/previews/{id}/confirm` | 确认并逐条执行预览中的变更 |
+| POST | `/api/agent/previews/{id}/confirm` | 确认并逐条执行预览中的变更。有 `imageField` 的卡片可通过 multipart 的 `image` 字段附加图片 |
 | POST | `/api/agent/previews/{id}/cancel` | 取消预览 |
 
 ### 4.10 待办管理 `/api/todos`（`TodoController`）
@@ -635,14 +638,21 @@
   - `AgentChatService` 读取配置构建模型，注入 `AgentTools` 工具集，手动多轮工具调用循环（最大轮数取配置，限制 1~12）；历史消息裁剪至 20 条。
   - 附件由 `AgentAttachmentService` 处理（最多 4 个，单文件 ≤5MB，总计 ≤12MB，支持图片与 xlsx/csv 表格，不落盘）。
   - 仅返回文本回复与本次生成的待确认预览；**查询类工具直接读库返回，变更类工具只生成预览不直接改数据**。
-- **工具集**（`AgentTools` + `AgentToolsFactory`，按当前登录用户身份与权限裁剪）：
-  - 查询：场地 `list_sites`、服务器 `list_servers`、访客申请单 `list_visit_forms`、员工待审批记录 `list_employee_pending_approvals`（考勤/请假/报销）、项目 `list_projects`、项目事务 `list_project_tasks`、资产 `list_assets` 等。
-  - 变更预览：访客申请单批量审批 `preview_visit_form_audit`、员工记录批量审批 `preview_employee_audit`（attendance/leave/reimbursement）、项目事务批量改状态 `preview_task_status_update`、项目批量改状态 `preview_project_status_update`。
-  - 各工具内部按角色校验：管理员 / leader（机房、字典、部门范围）/ 项目负责人或参与人 / 系统管理员（资产、财产）等。
-- **预览与确认**（`AgentPreviewService` + `sys_agent_preview`）：
-  - 状态 `PENDING` → 用户确认 `EXECUTED` / 取消 `CANCELLED` / 过期 `EXPIRED`。
-  - 预览记录 owner（用户名 + 用户类型），仅创建人可查看/确认/取消；确认时逐条执行变更并记录 `results`（成功/失败原因）。
-- **权限**：`JwtInterceptor` 对 STAFF 放行 `/api/agent/**`；`profile` 所有登录用户可用；配置读写与预览管理在 Controller/Service 内校验系统管理员。
+#### 配置角色的 AI 权限
+
+1. 系统管理员（管理员账号且 `sys_admin.role = 0`）进入「角色管理 → 配置菜单」，勾选需要的业务子菜单并保存。菜单及其父级需要启用且可见。
+2. 在同一行打开「AI 权限」。按子菜单勾选查询、新增、修改、删除、审批、项目或事务状态、归档、资金增减。勾选列头可以批量设置，点击「保存 AI 权限」后从下次对话和确认操作起生效。
+3. 首次未保存时按 `AgentPermissions.DEFAULTS` 兼容原来 9 个子菜单的查询、审批、状态变更和资产归档。新增的授权项默认关闭。取消子菜单会阻止对应 AI 操作，重新开放时原有授权可能恢复。要持续禁用，请清空并保存相应 AI 授权。
+4. AI 授权受业务规则限制。职员仍只能在允许的数据范围内办事，机房限管理员或 Leader，员工审批限管理员或同部门 Leader，项目管理和资产归档限系统管理员。允许修改库存包含出入库，允许修改 NFC 包含发放和回收，资金增减单独授权。
+
+例如，给仓管员勾选「库存管理」的查询和修改后，可以输入“查一下 12 号库存，再给它出库 3 件”。核对确认卡片中的 `id`、`delta` 和备注后再点击执行。只需要盘点时勾选查询即可。
+
+#### 工具与执行流程
+
+- Spring AI 通过 `AgentTools` 注册 15 个工具。原有 7 个查询和 5 个批量预览工具保留。访客申请单查询还支持分页、按单号和访客筛选。
+- `business_catalog` 按菜单或操作名返回可用的业务接口和参数。`query_business` 查询数据，集合默认每页 20 条，最多 100 条。库存流水底层最多返回最近 500 条。模型会接收工具结果和对话附件，请按业务需要开放查询权限。
+- `preview_business` 每次为一条业务操作生成确认卡片。`AgentBusinessCatalog` 声明六个模块允许使用的业务接口，`AgentBusinessService` 绑定参数并校验 DTO。项目及事务状态、资产归档、访客和员工审批仍走专用预览，单批最多 100 条。商品、待办、预定、资产、资金支持在确认卡片中选择图片。
+- 预览有效期 15 分钟。只有创建预览的账号和身份可以确认。确认时重新检查菜单和 AI 权限，以条件更新将 `PENDING` 改为 `PROCESSING`，再执行业务逻辑并写回 `EXECUTED` 和逐项结果。取消或过期的预览不能执行。若进程在执行中中断，先核对实际流水和业务记录再决定是否重新发起。
 - **前端**：全局 `AgentMascot.vue` 悬浮于所有后台页面（`AdminLayout` 挂载），按 `profile` 决定启用/欢迎语/缺失 API Key 提示；支持快捷提问、附件上传（图片预览）、消息流、预览卡片（前后值对比、`before → after`、确认/取消后显示逐条结果）。`AgentConfigView.vue` 提供配置表单（名称、启用、provider、模型、Base URL、API Key、温度、最大 Token、最大工具轮数、欢迎语、系统提示词）。
 
 ### 5.5 态势信息

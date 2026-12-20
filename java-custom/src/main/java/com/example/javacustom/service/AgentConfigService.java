@@ -36,7 +36,7 @@ public class AgentConfigService {
             6. 使用中文回答。
             """;
 
-    public static final String DEFAULT_WELCOME_MESSAGE = "你好，我是 Yifan AI 助手。可以让我查询场地、服务器、访客申请单、员工待审批记录、项目事务或资产，也可以帮你预览并批量处理这些数据。";
+    public static final String DEFAULT_WELCOME_MESSAGE = "你好，我是 Yifan AI 助手。可以按权限查询财产、项目事务、机房、员工、市场和访客数据。涉及业务变更，我会先列出明细，等你确认。";
 
     private final AgentConfigMapper agentConfigMapper;
 

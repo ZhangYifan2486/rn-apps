@@ -214,12 +214,18 @@ export const productApi = {
 }
 
 export const agentApi = {
+  permissions: (roleId) => http.get(`/api/agent/roles/${roleId}/permissions`),
+  savePermissions: (roleId, grants) => http.put(`/api/agent/roles/${roleId}/permissions`, grants),
   profile: () => http.get('/api/agent/profile'),
   config: () => http.get('/api/agent/config'),
   saveConfig: (payload) => http.put('/api/agent/config', payload),
   chat: (payload) => http.post('/api/agent/chat', payload, { timeout: 120000 }),
   preview: (id) => http.get(`/api/agent/previews/${id}`),
-  confirmPreview: (id) => http.post(`/api/agent/previews/${id}/confirm`, null, { timeout: 120000 }),
+  confirmPreview: (id, image) => {
+    const payload = image ? new FormData() : null
+    if (image) payload.append('image', image)
+    return http.post(`/api/agent/previews/${id}/confirm`, payload, { timeout: 120000 })
+  },
   cancelPreview: (id) => http.post(`/api/agent/previews/${id}/cancel`),
 }
 

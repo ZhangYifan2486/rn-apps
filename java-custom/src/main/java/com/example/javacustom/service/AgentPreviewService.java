@@ -16,10 +16,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+
+import static com.example.javacustom.service.AgentPermissions.Action.*;
 
 /**
  * Agent 批量操作预览与确认执行服务。
@@ -45,6 +48,10 @@ public class AgentPreviewService {
     public static final String ACTION_PROJECT_STATUS = "PROJECT_STATUS";
     public static final String ACTION_ASSET_ARCHIVE = "ASSET_ARCHIVE";
 
+    private static final String BUSINESS = "BUSINESS";
+    private static final String PROCESSING = "PROCESSING";
+    private final AgentBusinessService business;
+    private final AgentConfigService configService;
     private static final int EXPIRE_MINUTES = 15;
 
     private final AgentPreviewMapper agentPreviewMapper;
@@ -69,7 +76,7 @@ public class AgentPreviewService {
                     `payload` TEXT COMMENT '执行参数 JSON',
                     `items` LONGTEXT COMMENT '变更条目快照 JSON',
                     `result` LONGTEXT COMMENT '执行结果 JSON',
-                    `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '状态：PENDING/EXECUTED/CANCELLED/EXPIRED',
+                    `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '状态：PENDING/PROCESSING/EXECUTED/CANCELLED/EXPIRED',
                     `created_at` DATETIME NOT NULL COMMENT '创建时间',
                     `expires_at` DATETIME NOT NULL COMMENT '过期时间',
                     `executed_at` DATETIME DEFAULT NULL COMMENT '执行时间',
@@ -97,6 +104,21 @@ public class AgentPreviewService {
         payload.setType(type);
         payload.setRemark(remark);
 
+        return store(conversationId, ownerUsername, ownerUserType, action, title, summary, payload, items);
+    }
+
+    AgentPreviewVo createBusinessPreview(AgentPermissions.Scope scope, String conversationId, AgentBusinessService.Change change) {
+        PreviewPayload payload = new PreviewPayload();
+        payload.setOperation(change.operation());
+        payload.setParameters(change.parameters());
+        var item = new AgentPreviewVo.PreviewItem(1L, change.title(), null, null, true, null);
+        return store(conversationId, scope.username(), scope.userType(), BUSINESS, change.title(), change.summary(),
+                payload, List.of(item));
+    }
+
+    private AgentPreviewVo store(String conversationId, String ownerUsername, String ownerUserType,
+                                 String action, String title, String summary, PreviewPayload payload,
+                                 List<AgentPreviewVo.PreviewItem> items) {
         LocalDateTime now = LocalDateTime.now();
         AgentPreview preview = new AgentPreview();
         preview.setConversationId(conversationId);
@@ -114,39 +136,35 @@ public class AgentPreviewService {
         return toVo(preview);
     }
 
-    public AgentPreviewVo getPreview(Long id, String username) {
-        AgentPreview preview = requireOwnedPreview(id, username);
+    public AgentPreviewVo getPreview(Long id, AgentPermissions.Scope scope) {
+        AgentPreview preview = requireOwnedPreview(id, scope);
         if (STATUS_PENDING.equals(preview.getStatus()) && isExpired(preview)) {
-            preview.setStatus(STATUS_EXPIRED);
-            agentPreviewMapper.updateById(preview);
+            transition(preview, STATUS_EXPIRED);
         }
         return toVo(preview);
     }
 
-    public AgentPreviewVo cancel(Long id, String username) {
-        AgentPreview preview = requireOwnedPreview(id, username);
+    public AgentPreviewVo cancel(Long id, AgentPermissions.Scope scope) {
+        AgentPreview preview = requireOwnedPreview(id, scope);
         if (!STATUS_PENDING.equals(preview.getStatus())) {
             throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "该预览当前状态为[" + preview.getStatus() + "]，不能取消");
         }
         if (isExpired(preview)) {
-            preview.setStatus(STATUS_EXPIRED);
-            agentPreviewMapper.updateById(preview);
+            transition(preview, STATUS_EXPIRED);
             throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "预览已过期，请重新发起操作");
         }
-        preview.setStatus(STATUS_CANCELLED);
-        agentPreviewMapper.updateById(preview);
+        transition(preview, STATUS_CANCELLED);
         return toVo(preview);
     }
 
     /**
      * 逐条执行预览中的变更，单项失败不影响其他条目，因此不开启整体事务。
      */
-    public AgentPreviewVo confirm(Long id, String username, String userType) {
-        AgentPreview preview = requireOwnedPreview(id, username);
-        if (StringUtils.hasText(preview.getOwnerUserType()) && StringUtils.hasText(userType)
-                && !preview.getOwnerUserType().equals(userType)) {
-            throw new BusinessException(ApiResponse.CODE_FORBIDDEN, "预览创建人与当前登录身份不一致，请重新发起操作");
-        }
+    public AgentPreviewVo confirm(Long id, AgentPermissions.Scope scope, MultipartFile image) {
+        String username = scope.username();
+        String userType = scope.userType();
+        if (!Boolean.TRUE.equals(configService.getConfig().getEnabled())) throw AgentPermissions.denied();
+        AgentPreview preview = requireOwnedPreview(id, scope);
         if (STATUS_EXPIRED.equals(preview.getStatus())) {
             throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "预览已过期，请重新发起操作");
         }
@@ -157,8 +175,7 @@ public class AgentPreviewService {
             throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "该预览已执行，不能重复执行");
         }
         if (isExpired(preview)) {
-            preview.setStatus(STATUS_EXPIRED);
-            agentPreviewMapper.updateById(preview);
+            transition(preview, STATUS_EXPIRED);
             throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "预览已过期，请重新发起操作");
         }
 
@@ -172,6 +189,24 @@ public class AgentPreviewService {
         String type = payload.getType();
         String remark = payload.getRemark();
 
+        if (image != null && (!BUSINESS.equals(action) || AgentBusinessService.imageField(payload.getOperation()) == null)) {
+            throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "该预览不能上传图片");
+        }
+        switch (action) {
+            case ACTION_VISIT_FORM_AUDIT -> scope.require("visit-forms", AUDIT);
+            case ACTION_ATTENDANCE_AUDIT -> scope.require("attendance-records", AUDIT);
+            case ACTION_LEAVE_AUDIT -> scope.require("leave-records", AUDIT);
+            case ACTION_REIMBURSEMENT_AUDIT -> scope.require("reimbursement-records", AUDIT);
+            case ACTION_TASK_STATUS -> scope.require("tasks", STATUS);
+            case ACTION_PROJECT_STATUS -> scope.require("projects", STATUS);
+            case ACTION_ASSET_ARCHIVE -> {
+                scope.require("property-assets", ARCHIVE);
+                if (!scope.systemAdmin()) throw AgentPermissions.denied();
+            }
+            case BUSINESS -> business.prepare(scope, payload.getOperation(), payload.getParameters());
+            default -> throw AgentPermissions.denied();
+        }
+        transition(preview, PROCESSING);
         List<AgentPreviewVo.PreviewResult> results = new ArrayList<>();
         for (AgentPreviewVo.PreviewItem item : items) {
             if (!Boolean.TRUE.equals(item.getAllowed())) {
@@ -180,7 +215,9 @@ public class AgentPreviewService {
                 continue;
             }
             try {
-                String message = executeItem(action, item.getId(), type, targetStatus, remark, username, userType,
+                String message = BUSINESS.equals(action)
+                        ? business.execute(scope, payload.getOperation(), payload.getParameters(), image)
+                        : executeItem(action, item.getId(), type, targetStatus, remark, username, userType,
                         preview.getConversationId());
                 results.add(new AgentPreviewVo.PreviewResult(item.getId(), item.getLabel(), true, message));
             } catch (BusinessException e) {
@@ -188,7 +225,7 @@ public class AgentPreviewService {
             } catch (Exception e) {
                 log.error("Agent 预览确认执行失败 | previewId={} action={} targetId={}", id, action, item.getId(), e);
                 results.add(new AgentPreviewVo.PreviewResult(item.getId(), item.getLabel(), false,
-                        "执行失败：" + (StringUtils.hasText(e.getMessage()) ? e.getMessage() : "系统异常")));
+                        "执行失败，请核对业务记录或联系管理员"));
             }
         }
 
@@ -242,7 +279,18 @@ public class AgentPreviewService {
         throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "不支持的批量操作类型：" + action);
     }
 
-    private AgentPreview requireOwnedPreview(Long id, String username) {
+    // 只允许一个确认或取消请求拿到预览，避免双击导致重复记账。
+    private void transition(AgentPreview preview, String state) {
+        int changed = jdbcTemplate.update("UPDATE sys_agent_preview SET status=? WHERE id=? AND status=?",
+                state, preview.getId(), STATUS_PENDING);
+        if (changed != 1) {
+            throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "预览已处理或正在执行，不能重复提交");
+        }
+        preview.setStatus(state);
+    }
+
+    private AgentPreview requireOwnedPreview(Long id, AgentPermissions.Scope scope) {
+        String username = scope.username();
         if (!StringUtils.hasText(username)) {
             throw new BusinessException(ApiResponse.CODE_UNAUTHORIZED, "未登录，请先登录");
         }
@@ -250,7 +298,7 @@ public class AgentPreviewService {
         if (preview == null) {
             throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "预览不存在");
         }
-        if (!username.equals(preview.getOwnerUsername())) {
+        if (!username.equals(preview.getOwnerUsername()) || !scope.userType().equals(preview.getOwnerUserType())) {
             throw new BusinessException(ApiResponse.CODE_FORBIDDEN, "无权查看或执行他人的操作预览");
         }
         return preview;
@@ -267,6 +315,11 @@ public class AgentPreviewService {
         vo.setAction(preview.getAction());
         vo.setTitle(preview.getTitle());
         vo.setSummary(preview.getSummary());
+        if (BUSINESS.equals(preview.getAction())) {
+            PreviewPayload payload = JSON.parseObject(preview.getPayload(), PreviewPayload.class);
+            vo.setParameters(payload.getParameters());
+            vo.setImageField(AgentBusinessService.imageField(payload.getOperation()));
+        }
         vo.setStatus(preview.getStatus());
         vo.setOperatorUsername(preview.getOwnerUsername());
         vo.setCreatedAt(preview.getCreatedAt());
@@ -290,5 +343,7 @@ public class AgentPreviewService {
         private String status;
         private String type;
         private String remark;
+        private String operation;
+        private String parameters;
     }
 }

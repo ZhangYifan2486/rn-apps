@@ -130,7 +130,7 @@ public class JwtInterceptor implements HandlerInterceptor {
         return staffCount > 0 ? "STAFF" : "ADMIN";
     }
 
-    static boolean isStaffEndpointAllowed(String method, String path) {
+    public static boolean isStaffEndpointAllowed(String method, String path) {
         // 内置 AI 助手：对话与预览确认对职员开放，配置接口在 Controller 内部校验系统管理员权限
         if (path.equals("/api/agent") || path.startsWith("/api/agent/")) {
             return true;

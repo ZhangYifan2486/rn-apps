@@ -5,15 +5,18 @@ import { ElButton, ElInput, ElMessage } from 'element-plus'
 import { agentApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 
-const DEFAULT_WELCOME = '你好，我是 Yifan AI 助手。可以让我查询场地、服务器、访客申请单、员工待审批记录、项目事务或资产，也可以帮你预览并批量处理这些数据。'
+const DEFAULT_WELCOME = '你好，我是 Yifan AI 助手。可以按权限查询财产、项目事务、机房、员工、市场和访客数据。涉及业务变更，我会先列出明细，等你确认。'
 const QUICK_PROMPTS = [
   '查看待审批的访客申请单',
   '查看员工待审批记录',
   '查询场地和服务器列表',
   '查看项目及事务',
+  '查询库存和出入库流水',
+  '查看订阅到期情况',
 ]
 const PREVIEW_STATUS_LABELS = {
   PENDING: '待确认',
+  PROCESSING: '执行中',
   EXECUTED: '已执行',
   CANCELLED: '已取消',
   EXPIRED: '已过期',
@@ -246,6 +249,22 @@ function onKeydown(event) {
   }
 }
 
+const fieldNames = {
+  id: '记录 ID', name: '名称', title: '标题', status: '状态', amount: '金额', action: '方向',
+  delta: '增减数量', quantity: '数量', remark: '备注', staffId: '职员 ID', projectId: '项目 ID',
+  taskId: '关联事务 ID', productName: '商品名称', warehouse: '仓库', recipient: '收款方',
+  startDate: '开始日期', endDate: '结束日期', startTime: '开始时间', endTime: '结束时间',
+  ownerStaffId: '负责人 ID', participantStaffIds: '参与人 ID', description: '描述', category: '分类',
+  serviceId: '服务 ID', serverId: '服务器 ID', visitorId: '访客 ID', deviceId: '设备 ID',
+}
+function previewFields(parameters) {
+  try {
+    return JSON.parse(parameters)
+  } catch {
+    return { parameters }
+  }
+}
+
 function resultFor(preview, id) {
   return (preview.results || []).find((item) => item.id === id)
 }
@@ -254,7 +273,7 @@ async function confirmPreview(preview) {
   if (preview.busy || preview.status !== 'PENDING') return
   preview.busy = true
   try {
-    const updated = await agentApi.confirmPreview(preview.id)
+    const updated = await agentApi.confirmPreview(preview.id, preview.image)
     Object.assign(preview, updated, { busy: false })
     const failed = (updated.results || []).filter((item) => !item.success).length
     if (failed > 0) {
@@ -288,7 +307,7 @@ onMounted(async () => {
       profile.value = {
         ...profile.value,
         ...data,
-        welcomeMessage: data.welcomeMessage || DEFAULT_WELCOME,
+        welcomeMessage: data.welcomeMessage === '你好，我是 Yifan AI 助手。可以让我查询场地、服务器、访客申请单、员工待审批记录、项目事务或资产，也可以帮你预览并批量处理这些数据。' ? DEFAULT_WELCOME : data.welcomeMessage || DEFAULT_WELCOME,
       }
     }
   } catch {
@@ -395,13 +414,19 @@ onMounted(async () => {
                   </span>
                 </div>
 
+                <div v-if="preview.parameters" class="agent-fields">
+                  <div v-for="(value, key) in previewFields(preview.parameters)" :key="key">
+                    <span>{{ fieldNames[key] || key }}</span>
+                    <strong>{{ value === null ? '清空' : JSON.stringify(value) }}</strong>
+                  </div>
+                </div>
                 <ul class="agent-preview-items">
                   <li
                     v-for="item in preview.items || []"
                     :key="item.id"
                     :class="{ 'is-blocked': item.allowed === false }"
                   >
-                    <div class="agent-preview-row">
+                    <div v-if="!preview.parameters" class="agent-preview-row">
                       <span class="agent-preview-label">{{ item.label || `#${item.id}` }}</span>
                       <span class="agent-preview-change">
                         <span class="agent-pill">{{ item.before || '—' }}</span>
@@ -420,6 +445,11 @@ onMounted(async () => {
                   </li>
                 </ul>
 
+                <label v-if="preview.status === 'PENDING' && preview.imageField" class="agent-upload">
+                  {{ preview.imageField === 'proofImageUrl' ? '凭证图片' : '图片' }}（可选，确认后上传并替换原图）
+                  <input type="file" accept="image/png,image/jpeg,image/gif" :disabled="preview.busy"
+                         @change="preview.image = $event.target.files?.[0]" />
+                </label>
                 <div v-if="preview.status === 'PENDING'" class="agent-preview-actions">
                   <button
                     type="button"
@@ -900,6 +930,23 @@ onMounted(async () => {
   color: #64748b;
 }
 
+.agent-upload { display: grid; gap: 6px; font-size: 12px; margin-top: 8px; }
+.agent-upload input { max-width: 100%; }
+.agent-fields {
+  margin-top: 10px;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 12px;
+}
+.agent-fields > div {
+  display: grid;
+  grid-template-columns: minmax(70px, 36%) 1fr;
+  gap: 8px;
+  border-top: 1px solid #dce6f1;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.agent-fields strong { font-weight: 600; white-space: pre-wrap; }
 .agent-preview-items {
   list-style: none;
   margin: 10px 0 0;

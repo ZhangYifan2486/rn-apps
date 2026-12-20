@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS `sys_agent_preview` (
     `payload` TEXT COMMENT '执行参数 JSON',
     `items` LONGTEXT COMMENT '变更条目快照 JSON',
     `result` LONGTEXT COMMENT '执行结果 JSON',
-    `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '状态：PENDING/EXECUTED/CANCELLED/EXPIRED',
+    `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '状态：PENDING/PROCESSING/EXECUTED/CANCELLED/EXPIRED',
     `created_at` DATETIME NOT NULL COMMENT '创建时间',
     `expires_at` DATETIME NOT NULL COMMENT '过期时间',
     `executed_at` DATETIME DEFAULT NULL COMMENT '执行时间',
@@ -50,3 +50,10 @@ CREATE TABLE IF NOT EXISTS `sys_agent_preview` (
     KEY `idx_agent_preview_conversation` (`conversation_id`)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   COMMENT='AI Agent 批量操作预览表';
+
+-- AI 权限仅在角色已分配且已启用的业务子菜单内生效。显式保存空数组时关闭全部业务工具。
+CREATE TABLE IF NOT EXISTS sys_agent_role_permission (
+    role_id INT NOT NULL PRIMARY KEY,
+    grants_json TEXT NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

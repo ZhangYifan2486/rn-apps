@@ -19,7 +19,10 @@ public class AgentPreviewVo {
     private String action;
     private String title;
     private String summary;
-    /** PENDING / EXECUTED / CANCELLED / EXPIRED */
+    /** 新增业务操作的完整参数，供用户核对。 */
+    private String parameters;
+    private String imageField;
+    /** PENDING / PROCESSING / EXECUTED / CANCELLED / EXPIRED */
     private String status;
     private String operatorUsername;
     private LocalDateTime createdAt;

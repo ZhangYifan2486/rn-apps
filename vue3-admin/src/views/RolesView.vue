@@ -17,7 +17,18 @@ import {
   ElTag,
   ElTree,
 } from 'element-plus'
-import { roleApi } from '../api'
+import { agentApi, roleApi } from '../api'
+import AgentRolePermissions from '../components/AgentRolePermissions.vue'
+
+const aiEditor = ref(null)
+const canConfigureAI = ref(false)
+onMounted(async () => {
+  try {
+    canConfigureAI.value = Boolean((await agentApi.profile())?.canConfigure)
+  } catch {
+    canConfigureAI.value = false
+  }
+})
 
 const roles = ref([])
 const current = ref(1)
@@ -217,7 +228,7 @@ onMounted(() => loadPage(1))
         <div class="panel-toolbar">
           <div>
             <h2>角色列表</h2>
-            <p>菜单权限仅影响前端导航展示，不替代后端接口鉴权。</p>
+            <p>菜单控制导航和 AI 可用范围。系统管理员可按角色配置 AI 操作权限。</p>
           </div>
           <div class="inline-search">
             <el-input
@@ -248,9 +259,10 @@ onMounted(() => loadPage(1))
                 <el-tag type="info" effect="plain">{{ assignedMenuCount(row) }} 项</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" min-width="250" align="right">
+            <el-table-column label="操作" min-width="320" align="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openMenuEditor(row)">配置菜单</el-button>
+                <el-button v-if="canConfigureAI" link type="primary" @click="aiEditor.open(row)">AI 权限</el-button>
                 <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
                 <el-button link type="danger" @click="removeRole(row)">删除</el-button>
               </template>
@@ -352,5 +364,6 @@ onMounted(() => loadPage(1))
           <el-button type="primary" :loading="saving" @click="saveMenus">保存权限</el-button>
         </template>
       </el-dialog>
+    <AgentRolePermissions v-if="canConfigureAI" ref="aiEditor" />
   </section>
 </template>

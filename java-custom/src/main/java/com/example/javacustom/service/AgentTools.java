@@ -39,6 +39,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import static com.example.javacustom.service.AgentPermissions.Action.*;
 
 /**
  * 暴露给模型的内部业务工具集合。
@@ -53,6 +54,8 @@ public class AgentTools {
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final int MAX_BATCH_SIZE = 100;
 
+    private final AgentPermissions.Scope scope;
+    private final AgentBusinessService business;
     private final String username;
     private final String userType;
     private final String conversationId;
@@ -80,9 +83,33 @@ public class AgentTools {
 
     // ==================== 查询工具 ====================
 
+    @Tool(name = "business_catalog", description = "按中文子菜单名、操作名或路由查询 AI 可用业务操作与参数。无筛选时返回全部可用操作摘要。")
+    public String businessCatalog(@ToolParam(description = "例如 库存、资金、待办、商品、订阅、外勤、服务器、访客、tasks", required = false) String filter) {
+        return run(() -> business.describe(scope, filter));
+    }
+
+    @Tool(name = "query_business", description = "查询 business_catalog 列出的 READ 操作，支持分页，hasMore 表示还有下一页。")
+    public String queryBusiness(@ToolParam(description = "目录返回的完整操作名，如 inventory.list") String operation,
+                                @ToolParam(description = "扁平 JSON 对象字符串，如 {\"current\":1,\"size\":20}", required = false) String parameters) {
+        return run(() -> business.query(scope, operation, parameters));
+    }
+
+    @Tool(name = "preview_business", description = "根据 business_catalog 创建一条新增、修改、删除、记账等变更预览。仅用户在界面确认后执行。")
+    public String previewBusiness(@ToolParam(description = "目录返回的非 READ 操作名，如 inventory.adjust") String operation,
+                                  @ToolParam(description = "全部参数放在同一个 JSON 对象字符串内，含目标 id，禁止虚构字段值") String parameters) {
+        return run(() -> {
+            AgentBusinessService.Change change = business.prepare(scope, operation, parameters);
+            AgentPreviewVo preview = previewService.createBusinessPreview(scope, conversationId, change);
+            createdPreviews.add(preview);
+            return JSON.toJSONString(Map.of("previewId", preview.getId(), "title", preview.getTitle(),
+                    "summary", preview.getSummary(), "status", preview.getStatus(), "note", "等待用户点击确认执行"));
+        });
+    }
+
     @Tool(name = "list_sites", description = "查询所有机房场地信息（id、名称、地址、描述、经纬度）。仅管理员或 leader 职员可用。")
     public String listSites() {
         return run(() -> {
+            scope.require("datacenter-sites", READ);
             accessService.requireDatacenterAccess(username, userType);
             List<DatacenterSite> sites = datacenterService.listSites();
             List<Map<String, Object>> items = sites.stream().map(site -> {
@@ -105,6 +132,7 @@ public class AgentTools {
             @ToolParam(description = "关键字，可选，匹配服务器名称、IP、网络类型或描述", required = false) String keyword,
             @ToolParam(description = "最多返回条数，默认 50，最大 100", required = false) Integer limit) {
         return run(() -> {
+            scope.require("datacenter-servers", READ);
             accessService.requireDatacenterAccess(username, userType);
             int size = normalizeLimit(limit, 50, 100);
             String kw = StringUtils.hasText(keyword) ? keyword.trim().toLowerCase() : null;
@@ -140,20 +168,31 @@ public class AgentTools {
     @Tool(name = "list_visit_forms", description = "查询访客申请单列表。管理员可查看全部；职员仅能查看被访人为本人的申请单。可按状态筛选：待审批、已通过、已拒绝。")
     public String listVisitForms(
             @ToolParam(description = "状态筛选：待审批 / 已通过 / 已拒绝，可选", required = false) String status,
-            @ToolParam(description = "最多返回条数，默认 20，最大 50", required = false) Integer limit) {
+            @ToolParam(description = "最多返回条数，默认 20，最大 50", required = false) Integer limit,
+            @ToolParam(description = "页码，默认 1", required = false) Integer current,
+            @ToolParam(description = "按访客 ID 筛选", required = false) Long visitorId,
+            @ToolParam(description = "按被访员工 ID 筛选，仅系统管理员可指定", required = false) Long employerId,
+            @ToolParam(description = "按申请单 ID 查单条详情", required = false) Long formId) {
         return run(() -> {
+            scope.require("visit-forms", READ);
             String normalizedStatus = StringUtils.hasText(status) ? normalizeVisitFormStatus(status, true) : null;
             int size = normalizeLimit(limit, 20, 50);
-            IPage<VisitForm> page;
-            if (accessService.isSystemAdmin(username)) {
-                page = visitFormService.queryPage(1, size, normalizedStatus, null, null);
-            } else {
+            int pageNo = normalizeLimit(current, 1, 1_000_000);
+            String employer = employerId == null ? null : employerId.toString();
+            if (!scope.systemAdmin()) {
+                if (!scope.staff()) throw AgentPermissions.denied();
                 SysStaff staff = accessService.findStaff(username);
-                if (staff == null) {
-                    throw new BusinessException(ApiResponse.CODE_FORBIDDEN, "无权查看访客申请单");
+                if (staff == null || (employerId != null && !employerId.equals(staff.getId()))) {
+                    throw AgentPermissions.denied();
                 }
-                page = visitFormService.queryPage(1, size, normalizedStatus, null, String.valueOf(staff.getId()));
+                employer = String.valueOf(staff.getId());
             }
+            if (formId != null) {
+                VisitForm form = visitFormService.findById(formId);
+                if (employer != null && !employer.equals(form.getVisitEmployer())) throw AgentPermissions.denied();
+                return ok(1, List.of(visitFormMap(form)));
+            }
+            IPage<VisitForm> page = visitFormService.queryPage(pageNo, size, normalizedStatus, visitorId, employer);
             List<Map<String, Object>> items = page.getRecords().stream().map(this::visitFormMap).toList();
             return ok(page.getTotal(), items);
         });
@@ -171,7 +210,12 @@ public class AgentTools {
                     ? normalizeAuditStatus(status) : EmployeeAuditStatus.PENDING;
             int size = normalizeLimit(limit, 20, 50);
             List<Map<String, Object>> items = new ArrayList<>();
-            if (normalizedType == null || "attendance".equals(normalizedType)) {
+            if (normalizedType != null) scope.require(normalizedType + "-records", READ);
+            if (normalizedType == null && !scope.allows("attendance-records", READ)
+                    && !scope.allows("leave-records", READ) && !scope.allows("reimbursement-records", READ)) {
+                throw AgentPermissions.denied();
+            }
+            if (scope.allows("attendance-records", READ) && (normalizedType == null || "attendance".equals(normalizedType))) {
                 IPage<AttendanceRecord> page = employeeManagementService.attendancePage(
                         username, userType, 1, 50, null, null, null);
                 page.getRecords().stream()
@@ -179,12 +223,12 @@ public class AgentTools {
                         .map(this::attendanceMap)
                         .forEach(items::add);
             }
-            if (normalizedType == null || "leave".equals(normalizedType)) {
+            if (scope.allows("leave-records", READ) && (normalizedType == null || "leave".equals(normalizedType))) {
                 IPage<LeaveRecord> page = employeeManagementService.leavePage(
                         username, userType, 1, size, null, normalizedStatus, null, null);
                 page.getRecords().stream().map(this::leaveMap).forEach(items::add);
             }
-            if (normalizedType == null || "reimbursement".equals(normalizedType)) {
+            if (scope.allows("reimbursement-records", READ) && (normalizedType == null || "reimbursement".equals(normalizedType))) {
                 IPage<ReimbursementRecord> page = employeeManagementService.reimbursementPage(
                         username, userType, 1, size, null, normalizedStatus, null, null);
                 page.getRecords().stream().map(this::reimbursementMap).forEach(items::add);
@@ -197,6 +241,7 @@ public class AgentTools {
     @Tool(name = "list_projects", description = "查询项目列表（id、名称、描述、状态、更新时间）。状态值：ACTIVE 进行中、ARCHIVED 已归档、DISCARDED 已废弃。")
     public String listProjects() {
         return run(() -> {
+            scope.require("projects", READ);
             List<Project> projects = projectTaskService.listProjects(username, userType);
             List<Map<String, Object>> items = projects.stream().limit(100).map(project -> {
                 Map<String, Object> item = new LinkedHashMap<>();
@@ -219,6 +264,7 @@ public class AgentTools {
             @ToolParam(description = "事务状态筛选，可选", required = false) String status,
             @ToolParam(description = "最多返回条数，默认 50，最大 100", required = false) Integer limit) {
         return run(() -> {
+            scope.require("tasks", READ);
             String normalizedStatus = StringUtils.hasText(status) ? normalizeTaskStatus(status) : null;
             int size = normalizeLimit(limit, 50, 100);
             List<ProjectTask> tasks = new ArrayList<>();
@@ -260,12 +306,14 @@ public class AgentTools {
     }
 
     @Tool(name = "list_assets",
-            description = "查询资产列表（树形资产平铺展示），可按关键字或状态筛选。仅系统管理员可用。状态：ACTIVE 启用、CONSUMED 已消耗、ARCHIVED 已归档。")
+            description = "查询资产列表（树形资产平铺展示），可按关键字或状态筛选。按角色权限查询。状态：ACTIVE 启用、CONSUMED 已消耗、ARCHIVED 已归档。")
     public String listAssets(
             @ToolParam(description = "关键字，匹配资产名称、分类、备注，可选", required = false) String keyword,
             @ToolParam(description = "状态筛选：ACTIVE / CONSUMED / ARCHIVED，可选", required = false) String status,
             @ToolParam(description = "最多返回条数，默认 50，最大 100", required = false) Integer limit) {
         return run(() -> {
+            scope.require("property-assets", READ);
+            if (!scope.staff() && !scope.systemAdmin()) throw AgentPermissions.denied();
             propertyAuthorizationService.requireSystemAdmin(username);
             int size = normalizeLimit(limit, 50, 100);
             String kw = StringUtils.hasText(keyword) ? keyword.trim().toLowerCase() : null;
@@ -306,18 +354,18 @@ public class AgentTools {
             @ToolParam(description = "申请单 ID 列表，例如 [1,2,3]") List<Long> ids,
             @ToolParam(description = "审批结果：已通过 或 已拒绝") String status) {
         return run(() -> {
+            scope.require("visit-forms", AUDIT);
             List<Long> idList = normalizeIds(ids);
             String target = normalizeVisitFormStatus(status, false);
             List<AgentPreviewVo.PreviewItem> items = new ArrayList<>();
             for (Long id : idList) {
                 try {
                     VisitForm form = visitFormService.findById(id);
+                    if (!canApproveVisitForm(form)) throw AgentPermissions.denied();
                     String label = "申请单 #" + id + (StringUtils.hasText(form.getPhone()) ? "（访客 " + form.getPhone() + "）" : "");
                     String reason = null;
                     if (!VisitFormStatus.PENDING.equals(form.getStatus())) {
                         reason = "当前状态为[" + form.getStatus() + "]，仅待审批申请单可审批";
-                    } else if (!canApproveVisitForm(form)) {
-                        reason = "无权审批该申请单（仅被访员工本人或管理员可审批）";
                     }
                     items.add(new AgentPreviewVo.PreviewItem(id, label, form.getStatus(), target, reason == null, reason));
                 } catch (BusinessException e) {
@@ -337,6 +385,7 @@ public class AgentTools {
             @ToolParam(description = "审批结果：APPROVED 或 REJECTED") String status) {
         return run(() -> {
             String normalizedType = normalizeEmployeeType(type);
+            scope.require(normalizedType + "-records", AUDIT);
             String target = normalizeAuditStatus(status);
             if (!EmployeeAuditStatus.APPROVED.equals(target) && !EmployeeAuditStatus.REJECTED.equals(target)) {
                 throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "审批结果只能是 APPROVED 或 REJECTED");
@@ -355,10 +404,12 @@ public class AgentTools {
                             items.add(new AgentPreviewVo.PreviewItem(id, "考勤补卡 #" + id, null, target, false, "考勤记录不存在"));
                             continue;
                         }
-                        String reason = pendingReason(record.getStatus(), "考勤补卡");
-                        if (reason == null) {
-                            reason = employeeAuditPermissionReason(record.getStaffId());
+                        String reason = employeeAuditPermissionReason(record.getStaffId());
+                        if (reason != null) {
+                            items.add(new AgentPreviewVo.PreviewItem(id, "考勤补卡 #" + id, null, target, false, reason));
+                            continue;
                         }
+                        reason = pendingReason(record.getStatus(), "考勤补卡");
                         items.add(new AgentPreviewVo.PreviewItem(id,
                                 "考勤补卡 #" + id + "（" + staffLabel(record.getStaffId(), record.getStaffName()) + "）",
                                 record.getStatus(), target, reason == null, reason));
@@ -373,10 +424,12 @@ public class AgentTools {
                             items.add(new AgentPreviewVo.PreviewItem(id, "请假 #" + id, null, target, false, "请假记录不存在"));
                             continue;
                         }
-                        String reason = pendingReason(record.getStatus(), "请假");
-                        if (reason == null) {
-                            reason = employeeAuditPermissionReason(record.getStaffId());
+                        String reason = employeeAuditPermissionReason(record.getStaffId());
+                        if (reason != null) {
+                            items.add(new AgentPreviewVo.PreviewItem(id, "请假 #" + id, null, target, false, reason));
+                            continue;
                         }
+                        reason = pendingReason(record.getStatus(), "请假");
                         items.add(new AgentPreviewVo.PreviewItem(id,
                                 "请假 #" + id + "（" + staffLabel(record.getStaffId(), record.getStaffName()) + "）",
                                 record.getStatus(), target, reason == null, reason));
@@ -391,10 +444,12 @@ public class AgentTools {
                             items.add(new AgentPreviewVo.PreviewItem(id, "报销 #" + id, null, target, false, "报销记录不存在"));
                             continue;
                         }
-                        String reason = pendingReason(record.getStatus(), "报销");
-                        if (reason == null) {
-                            reason = employeeAuditPermissionReason(record.getStaffId());
+                        String reason = employeeAuditPermissionReason(record.getStaffId());
+                        if (reason != null) {
+                            items.add(new AgentPreviewVo.PreviewItem(id, "报销 #" + id, null, target, false, reason));
+                            continue;
                         }
+                        reason = pendingReason(record.getStatus(), "报销");
                         items.add(new AgentPreviewVo.PreviewItem(id,
                                 "报销 #" + id + "（" + staffLabel(record.getStaffId(), record.getStaffName()) + "）",
                                 record.getStatus(), target, reason == null, reason));
@@ -413,9 +468,11 @@ public class AgentTools {
             @ToolParam(description = "事务 ID 列表，例如 [1,2]") List<Long> ids,
             @ToolParam(description = "目标状态：TODO / IN_PROGRESS / COMPLETED / CANCELLED") String status) {
         return run(() -> {
+            scope.require("tasks", STATUS);
             List<Long> idList = normalizeIds(ids);
             String target = normalizeTaskStatus(status);
-            boolean admin = accessService.isSystemAdmin(username);
+            boolean admin = scope.systemAdmin();
+            if (!admin && !scope.staff()) throw AgentPermissions.denied();
             SysStaff actor = admin ? null : accessService.findStaff(username);
             List<AgentPreviewVo.PreviewItem> items = new ArrayList<>();
             for (Long id : idList) {
@@ -433,7 +490,11 @@ public class AgentTools {
                         reason = "只有事务负责人或参与人可以修改此事务";
                     }
                 }
-                if (reason == null && "COMPLETED".equals(target)) {
+                if (reason != null) {
+                    items.add(new AgentPreviewVo.PreviewItem(id, "事务 #" + id, null, target, false, reason));
+                    continue;
+                }
+                if ("COMPLETED".equals(target)) {
                     long unfinished = projectTaskMapper.selectCount(new LambdaQueryWrapper<ProjectTask>()
                             .eq(ProjectTask::getParentId, id)
                             .ne(ProjectTask::getStatus, "COMPLETED"));
@@ -457,9 +518,10 @@ public class AgentTools {
             @ToolParam(description = "项目 ID 列表，例如 [1,2]") List<Long> ids,
             @ToolParam(description = "目标状态：ACTIVE / ARCHIVED / DISCARDED") String status) {
         return run(() -> {
+            scope.require("projects", STATUS);
             List<Long> idList = normalizeIds(ids);
             String target = normalizeProjectStatus(status);
-            boolean admin = accessService.isSystemAdmin(username);
+            boolean admin = scope.systemAdmin();
             Map<Long, Project> projectMap = new LinkedHashMap<>();
             if (admin) {
                 for (Project project : projectTaskService.listProjects(username, userType)) {
@@ -498,8 +560,9 @@ public class AgentTools {
             @ToolParam(description = "资产 ID 列表，例如 [1,2]") List<Long> ids,
             @ToolParam(description = "归档备注，可选", required = false) String remark) {
         return run(() -> {
+            scope.require("property-assets", ARCHIVE);
             List<Long> idList = normalizeIds(ids);
-            boolean admin = accessService.isSystemAdmin(username);
+            boolean admin = scope.systemAdmin();
             Map<Long, PropertyAsset> assetMap = new LinkedHashMap<>();
             if (admin) {
                 List<PropertyAsset> all = new ArrayList<>();
@@ -574,9 +637,10 @@ public class AgentTools {
     }
 
     private boolean canApproveVisitForm(VisitForm form) {
-        if (accessService.isSystemAdmin(username)) {
+        if (scope.systemAdmin()) {
             return true;
         }
+        if (!scope.staff()) return false;
         SysStaff staff = accessService.findStaff(username);
         if (staff == null) {
             return false;
@@ -887,8 +951,7 @@ public class AgentTools {
             return error(e.getMessage());
         } catch (Exception e) {
             log.error("Agent 工具执行失败 | tool user={}", username, e);
-            String message = StringUtils.hasText(e.getMessage()) ? e.getMessage() : "系统异常";
-            return error("工具执行失败：" + message);
+            return error("工具执行失败，请检查参数或联系管理员");
         }
     }
 }

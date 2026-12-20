@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class AgentToolsFactory {
 
+    private final AgentBusinessService business;
     private final AgentAccessService accessService;
     private final AgentPreviewService previewService;
     private final DatacenterService datacenterService;
@@ -31,10 +32,9 @@ public class AgentToolsFactory {
     private final ReimbursementRecordMapper reimbursementRecordMapper;
     private final SysStaffMapper staffMapper;
 
-    public AgentTools create(String username, String userType, String conversationId) {
+    public AgentTools create(AgentPermissions.Scope scope, String conversationId) {
         return new AgentTools(
-                username,
-                userType,
+                scope, business, scope.username(), scope.userType(),
                 conversationId,
                 accessService,
                 previewService,

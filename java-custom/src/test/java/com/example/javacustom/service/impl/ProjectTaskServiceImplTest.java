@@ -10,6 +10,7 @@ import com.example.javacustom.mapper.ProjectTaskMemberMapper;
 import com.example.javacustom.mapper.SysStaffMapper;
 import com.example.javacustom.service.ProjectTaskAuthorizationService;
 import com.example.javacustom.support.BusinessException;
+import com.example.javacustom.service.SysDictService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,12 +44,15 @@ class ProjectTaskServiceImplTest {
     @Mock
     private ProjectTaskAuthorizationService authorizationService;
 
+    @Mock
+    private SysDictService sysDictService;
+
     private ProjectTaskServiceImpl taskService;
 
     @BeforeEach
     void setUp() {
         taskService = new ProjectTaskServiceImpl(
-                taskMapper, memberMapper, staffMapper, authorizationService);
+                taskMapper, memberMapper, staffMapper, authorizationService, sysDictService);
         ReflectionTestUtils.setField(taskService, "baseMapper", projectMapper);
     }
 
