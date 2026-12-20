@@ -6,8 +6,8 @@
  *   - {type:'chat_message', conversationId, message}
  *   - {type:'system_message', message}
  */
-import {AppState, Platform} from 'react-native';
-import {API_BASE_URL} from './request';
+import {AppState} from 'react-native';
+import {getApiBaseUrl} from './request';
 import {getToken} from './storage';
 
 const listeners = new Set();
@@ -22,16 +22,8 @@ const MAX_RETRY_DELAY = 15000;
 const PING_INTERVAL = 20000;
 
 const resolveWsBase = () => {
-  if (Platform.OS === 'web') {
-    if (typeof window === 'undefined' || !window.location) {
-      return 'ws://localhost:8080';
-    }
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${window.location.host}`;
-  }
-  return String(API_BASE_URL || '')
-    .replace(/^http/i, 'ws')
-    .replace(/\/+$/, '');
+  const baseUrl = getApiBaseUrl();
+  return baseUrl.replace(/^http/i, 'ws');
 };
 
 const dispatch = (payload) => {

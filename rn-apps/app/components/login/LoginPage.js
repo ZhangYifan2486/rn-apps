@@ -18,7 +18,7 @@ import {
     View,
 } from 'react-native';
 import {staffApi} from '../../api';
-import {setStaffUsername, setToken} from '../../utils/storage';
+import {getServerUrl, setStaffUsername, setToken} from '../../utils/storage';
 import LoginSuccessOverlay from './LoginSuccessOverlay';
 
 export default function LoginPage({navigation}) {
@@ -43,9 +43,7 @@ export default function LoginPage({navigation}) {
 
     const notifyError = (title, message) => {
         setErrorMsg(message);
-        if (Platform.OS !== 'web') {
-            Alert.alert(title, message);
-        }
+        Alert.alert(title, message);
     };
 
     const handleLogin = async () => {
@@ -196,6 +194,15 @@ export default function LoginPage({navigation}) {
                     </View>
                 </View>
 
+                <TouchableOpacity
+                    accessibilityRole="button"
+                    style={styles.serverButton}
+                    disabled={loading || loginSuccess}
+                    onPress={() => navigation.navigate('SettingsPage')}
+                >
+                    <Text style={styles.serverLink}>接口设置</Text>
+                    <Text style={styles.serverAddress}>{getServerUrl()}</Text>
+                </TouchableOpacity>
                 <Text style={styles.footerTip}>内部协同平台 · 仅限授权员工登录使用</Text>
             </ScrollView>
 
@@ -396,8 +403,18 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         letterSpacing: 4,
     },
+    serverButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 12,
+        minHeight: 44,
+        maxWidth: '100%',
+    },
+    serverLink: {fontSize: 13, color: '#405ce0', fontWeight: '600'},
+    serverAddress: {marginLeft: 8, fontSize: 12, color: '#64748b', flexShrink: 1},
     footerTip: {
-        marginTop: 22,
+        marginTop: 4,
         fontSize: 12,
         color: '#94a3b8',
     },

@@ -1,16 +1,11 @@
 import axios from 'axios';
-import { Alert, Platform } from 'react-native';
-import {getToken} from './storage';
+import { Alert } from 'react-native';
+import {getServerUrl, getToken} from './storage';
 
-// 对接 Java 服务：
-// - Web 端走 Vite 代理（见 vite.config.mjs），使用相对路径
-// - 原生端（Android/iOS 真机与模拟器）统一使用本机局域网 IPv4 访问后端 8080 端口
-export const API_BASE_URL = Platform.OS === 'web'
-  ? ''
-  : 'http://192.168.5.47:8080';
+// 原生端统一通过已配置的服务器基址访问接口。
+export const getApiBaseUrl = () => getServerUrl();
 
 const request = axios.create({
-  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
@@ -20,7 +15,7 @@ const request = axios.create({
 // 请求拦截器 — 自动携带 token
 request.interceptors.request.use(
   (config) => {
-    // 从 MMKV 中读取 token
+    config.baseURL = getApiBaseUrl();
     const token = getToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -34,6 +29,9 @@ request.interceptors.request.use(
 // 响应拦截器 — 统一错误处理
 request.interceptors.response.use(
   (response) => {
+    if (response.config.baseURL !== getApiBaseUrl()) {
+      return Promise.reject(new Error('服务器已切换'));
+    }
     const { data } = response;
     // 如果后端返回了自定义 code 非 0，也视为错误
     if (data.code !== undefined && data.code !== 0 && data.code !== 200) {
@@ -43,6 +41,9 @@ request.interceptors.response.use(
     return data;
   },
   (error) => {
+    if (error.config && error.config.baseURL !== getApiBaseUrl()) {
+      return Promise.reject(new Error('服务器已切换'));
+    }
     let message = '请求失败，请稍后重试';
     if (error.code === 'ECONNABORTED') {
       message = '请求超时，请检查网络后重试';

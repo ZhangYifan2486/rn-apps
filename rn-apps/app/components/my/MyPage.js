@@ -12,6 +12,7 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import Svg, {Circle, Path} from 'react-native-svg';
 import {staffApi} from '../../api';
 import {removeStaffUsername, removeToken} from '../../utils/storage';
 
@@ -160,6 +161,24 @@ export default function MyPage({navigation}) {
                         )}
                     </View>
                 )}
+
+                <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="设置，接口地址"
+                    style={styles.settingsButton}
+                    onPress={() => navigation.navigate('SettingsPage')}
+                    activeOpacity={0.8}
+                >
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none"
+                         stroke="#4f6ef7" strokeWidth={1.8} strokeLinecap="round">
+                        <Path d="M3 7h4m6 0h8M3 17h8m6 0h4" />
+                        <Circle cx={10} cy={7} r={3} />
+                        <Circle cx={14} cy={17} r={3} />
+                    </Svg>
+                    <Text style={styles.settingsTitle}>设置</Text>
+                    <Text style={styles.settingsHint}>接口地址</Text>
+                    <Text style={styles.chevron}>›</Text>
+                </TouchableOpacity>
 
                 <TouchableOpacity
                     style={styles.logoutButton}
@@ -371,6 +390,26 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: '#94a3b8',
     },
+    settingsButton: {
+        marginTop: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ffffff',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        minHeight: 50,
+        borderWidth: 1,
+        borderColor: '#e9ecf3',
+    },
+    settingsTitle: {
+        flex: 1,
+        marginLeft: 9,
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#0f172a',
+    },
+    settingsHint: {fontSize: 12.5, color: '#64748b'},
+    chevron: {fontSize: 22, marginLeft: 9, color: '#94a3b8'},
     logoutButton: {
         height: 38,
         marginTop: 14,

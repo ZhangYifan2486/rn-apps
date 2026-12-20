@@ -1,10 +1,12 @@
 /**
  * 消息中心：进入 App / 回到前台时增量拉取站内消息并弹本地通知。
- * 游标按职员用户名保存在 MMKV（last_receiver_id_<username>）。
+ * 游标按服务器和职员保存在 MMKV，默认地址沿用旧游标。
  */
 import {AppState, PermissionsAndroid, Platform} from 'react-native';
 import {messageApi, staffApi} from '../api';
+import {DEFAULT_SERVER_URL} from './serverUrl';
 import {
+    getServerUrl,
     getStaffUsername,
     getToken,
     setStaffUsername,
@@ -19,7 +21,12 @@ const PAGE_SIZE = 100;
 let syncing = false;
 let appStateSubscription = null;
 
-const cursorKey = (username) => `${CURSOR_PREFIX}${username}`;
+const cursorKey = (username) => {
+    const url = getServerUrl();
+    return url === DEFAULT_SERVER_URL
+        ? `${CURSOR_PREFIX}${username}`
+        : `${CURSOR_PREFIX}${encodeURIComponent(url)}:${username}`;
+};
 
 const readCursor = (username) => {
     const value = storage.getNumber(cursorKey(username));
@@ -63,7 +70,8 @@ const ensureNotificationPermission = async () => {
 };
 
 export const syncMessages = async ({notify = true} = {}) => {
-    if (syncing || !getToken()) {
+    const token = getToken();
+    if (syncing || !token) {
         return [];
     }
     syncing = true;
@@ -73,7 +81,13 @@ export const syncMessages = async ({notify = true} = {}) => {
         const pulled = [];
         let hasMore = true;
         while (hasMore) {
+            if (getToken() !== token) {
+                return [];
+            }
             const rows = await messageApi.pull({afterId, size: PAGE_SIZE});
+            if (getToken() !== token) {
+                return [];
+            }
             const list = Array.isArray(rows) ? rows : [];
             pulled.push(...list);
             if (list.length) {

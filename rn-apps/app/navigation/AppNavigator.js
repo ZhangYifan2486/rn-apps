@@ -15,6 +15,7 @@ import ChatPage from "../components/chat/ChatPage";
 import ChatRoomPage from "../components/chat/ChatRoomPage";
 import SystemNoticePage from "../components/chat/SystemNoticePage";
 import MyPage from "../components/my/MyPage";
+import SettingsPage from "../components/my/SettingsPage";
 import SplashPage from "../components/splash/SplashPage";
 import LoginPage from "../components/login/LoginPage";
 import {startMessageSync} from "../utils/messageCenter";
@@ -132,6 +133,7 @@ function MainStack() {
                 component={MainTabScreen}
                 options={{ headerShown: false }}
             />
+            <Stack.Screen name="SettingsPage" component={SettingsPage} />
             {/* 具体聊天会话页：独立 Stack 页面，不展示底部导航栏 */}
             <Stack.Screen
                 name="ChatRoomPage"
