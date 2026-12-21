@@ -18,6 +18,7 @@ import com.example.javacustom.service.PropertyFundService;
 import com.example.javacustom.support.ApiResponse;
 import com.example.javacustom.support.BusinessException;
 import org.springframework.stereotype.Service;
+import com.example.javacustom.service.PropertyDataScope;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -50,6 +51,10 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
         this.staffMapper = staffMapper;
     }
 
+    private LambdaQueryWrapper<PropertyFund> scoped() {
+        return PropertyDataScope.filter(staffMapper, new LambdaQueryWrapper<PropertyFund>(), PropertyFund::getOwnerStaffId);
+    }
+
     @Override
     public IPage<PropertyFund> queryPage(long current, long size, String keyword, String status) {
         LambdaQueryWrapper<PropertyFund> query = new LambdaQueryWrapper<>();
@@ -72,7 +77,7 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
 
     @Override
     public List<PropertyFundOptionDto> listOptions() {
-        return list(new LambdaQueryWrapper<PropertyFund>()
+        return list(scoped()
                         .select(PropertyFund::getId, PropertyFund::getName)
                         .orderByAsc(PropertyFund::getName)
                         .orderByAsc(PropertyFund::getId))
@@ -87,6 +92,7 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
         if (fund == null) {
             throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "资金账户不存在");
         }
+        PropertyDataScope.check(staffMapper, fund.getOwnerStaffId());
         return fund;
     }
 
@@ -94,6 +100,7 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
     @Transactional
     public PropertyFund create(PropertyFundDto dto, String operatorUsername) {
         validateStaff(dto.getManagerStaffId(), "管理人");
+        dto.setOwnerStaffId(PropertyDataScope.owner(staffMapper, dto.getOwnerStaffId()));
         validateStaff(dto.getOwnerStaffId(), "所属人");
 
         LocalDateTime now = LocalDateTime.now();
@@ -124,6 +131,7 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
         PropertyFund fund = lockFund(id);
         ensureActive(fund);
         validateStaff(dto.getManagerStaffId(), "管理人");
+        dto.setOwnerStaffId(PropertyDataScope.owner(staffMapper, dto.getOwnerStaffId()));
         validateStaff(dto.getOwnerStaffId(), "所属人");
 
         BigDecimal balance = normalizedMoney(fund.getBalance(), "当前余额");
@@ -233,6 +241,11 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
                     .or()
                     .like(PropertyFundLog::getLocation, search));
         }
+        Long currentStaffId = PropertyDataScope.staffId(staffMapper);
+        if (currentStaffId != null) {
+            query.inSql(PropertyFundLog::getFundId,
+                    "SELECT id FROM property_fund WHERE owner_staff_id = " + currentStaffId);
+        }
         IPage<PropertyFundLog> page = logMapper.selectPage(
                 new Page<>(safeCurrent(current), safeSize(size)),
                 query.orderByDesc(PropertyFundLog::getOccurredAt).orderByDesc(PropertyFundLog::getId));
@@ -249,12 +262,13 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
     }
 
     private PropertyFund lockFund(Long id) {
-        PropertyFund fund = baseMapper.selectOne(new LambdaQueryWrapper<PropertyFund>()
+        PropertyFund fund = baseMapper.selectOne(scoped()
                 .eq(PropertyFund::getId, id)
                 .last("FOR UPDATE"));
         if (fund == null) {
             throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "资金账户不存在");
         }
+        PropertyDataScope.check(staffMapper, fund.getOwnerStaffId());
         return fund;
     }
 

@@ -14,6 +14,7 @@ import com.example.javacustom.service.PropertyAssetService;
 import com.example.javacustom.support.ApiResponse;
 import com.example.javacustom.support.BusinessException;
 import org.springframework.stereotype.Service;
+import com.example.javacustom.service.PropertyDataScope;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -51,9 +52,13 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
         this.staffMapper = staffMapper;
     }
 
+    private LambdaQueryWrapper<PropertyAsset> scoped() {
+        return PropertyDataScope.filter(staffMapper, new LambdaQueryWrapper<PropertyAsset>(), PropertyAsset::getOwnerStaffId);
+    }
+
     @Override
     public List<PropertyAsset> listTree() {
-        List<PropertyAsset> assets = list(new LambdaQueryWrapper<PropertyAsset>()
+        List<PropertyAsset> assets = list(scoped()
                 .orderByAsc(PropertyAsset::getId));
         Map<Long, PropertyAsset> byId = new LinkedHashMap<>();
         for (PropertyAsset asset : assets) {
@@ -85,6 +90,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
         if (asset == null) {
             throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "资产不存在");
         }
+        PropertyDataScope.check(staffMapper, asset.getOwnerStaffId());
         applyEffectiveValue(asset);
         return asset;
     }
@@ -93,8 +99,10 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
     @Transactional
     public PropertyAsset create(PropertyAssetDto dto, String operatorUsername) {
         validateStaff(dto.getManagerStaffId(), "管理人");
+        dto.setOwnerStaffId(PropertyDataScope.owner(staffMapper, dto.getOwnerStaffId()));
         validateStaff(dto.getOwnerStaffId(), "所属人");
         ensureValidParent(null, dto.getParentId());
+        requireSameOwner(dto);
 
         LocalDateTime now = LocalDateTime.now();
         BigDecimal estimatedValue = normalizedMoney(dto.getEstimatedValue(), "预估价值");
@@ -133,8 +141,13 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
         PropertyAsset asset = lockAsset(id);
         ensureActive(asset);
         validateStaff(dto.getManagerStaffId(), "管理人");
+        dto.setOwnerStaffId(PropertyDataScope.owner(staffMapper, dto.getOwnerStaffId()));
         validateStaff(dto.getOwnerStaffId(), "所属人");
         ensureValidParent(id, dto.getParentId());
+        requireSameOwner(dto);
+        long otherOwners = count(new LambdaQueryWrapper<PropertyAsset>().eq(PropertyAsset::getParentId, id)
+                .apply("NOT (owner_staff_id <=> {0})", dto.getOwnerStaffId()));
+        if (otherOwners > 0) throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "父子资产所属人必须一致");
 
         List<PropertyAsset> all = listValueNodes();
         Map<Long, BigDecimal> effectiveValues = computeEffectiveValues(all);
@@ -200,7 +213,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
                 .ge(startAt != null, PropertyAssetLog::getCreatedAt, startAt)
                 .le(endAt != null, PropertyAssetLog::getCreatedAt, endAt);
         if (StringUtils.hasText(category)) {
-            List<Long> assetIds = list(new LambdaQueryWrapper<PropertyAsset>()
+            List<Long> assetIds = list(scoped()
                             .select(PropertyAsset::getId)
                             .eq(PropertyAsset::getCategory, category.trim()))
                     .stream()
@@ -214,6 +227,11 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
             query.in(PropertyAssetLog::getAssetId, assetIds);
         }
 
+        Long currentStaffId = PropertyDataScope.staffId(staffMapper);
+        if (currentStaffId != null) {
+            query.inSql(PropertyAssetLog::getAssetId,
+                    "SELECT id FROM property_asset WHERE owner_staff_id = " + currentStaffId);
+        }
         IPage<PropertyAssetLog> page = logMapper.selectPage(
                 new Page<>(safeCurrent(current), safeSize(size)),
                 query.orderByDesc(PropertyAssetLog::getCreatedAt).orderByDesc(PropertyAssetLog::getId));
@@ -239,7 +257,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
     private void changeStatus(Long id, String nextStatus, String action, String operatorUsername, String remark) {
         PropertyAsset asset = lockAsset(id);
         ensureActive(asset);
-        long activeChildren = count(new LambdaQueryWrapper<PropertyAsset>()
+        long activeChildren = count(scoped()
                 .eq(PropertyAsset::getParentId, id)
                 .eq(PropertyAsset::getStatus, STATUS_ACTIVE));
         if (activeChildren > 0) {
@@ -258,13 +276,24 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
     }
 
     private PropertyAsset lockAsset(Long id) {
-        PropertyAsset asset = baseMapper.selectOne(new LambdaQueryWrapper<PropertyAsset>()
+        PropertyAsset asset = baseMapper.selectOne(scoped()
                 .eq(PropertyAsset::getId, id)
                 .last("FOR UPDATE"));
         if (asset == null) {
             throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "资产不存在");
         }
+        PropertyDataScope.check(staffMapper, asset.getOwnerStaffId());
         return asset;
+    }
+
+    private void requireSameOwner(PropertyAssetDto dto) {
+        if (dto.getParentId() == null) return;
+        PropertyAsset parent = getById(dto.getParentId());
+        if (parent == null) throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "父级资产不存在");
+        PropertyDataScope.check(staffMapper, parent.getOwnerStaffId());
+        if (!Objects.equals(parent.getOwnerStaffId(), dto.getOwnerStaffId())) {
+            throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "父子资产所属人必须一致");
+        }
     }
 
     private void ensureValidParent(Long assetId, Long parentId) {
@@ -286,6 +315,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
             if (ancestor == null) {
                 throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "父级资产不存在");
             }
+            PropertyDataScope.check(staffMapper, ancestor.getOwnerStaffId());
             if (!STATUS_ACTIVE.equals(ancestor.getStatus())) {
                 throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "不能将已归档或消耗的资产设为父级");
             }
@@ -313,7 +343,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
     }
 
     private List<PropertyAsset> listValueNodes() {
-        return list(new LambdaQueryWrapper<PropertyAsset>().orderByAsc(PropertyAsset::getId));
+        return list(scoped().orderByAsc(PropertyAsset::getId));
     }
 
     private Map<Long, BigDecimal> computeEffectiveValues(List<PropertyAsset> assets) {
@@ -382,7 +412,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
         if (startAssetId == null) {
             return;
         }
-        List<PropertyAsset> all = list(new LambdaQueryWrapper<PropertyAsset>()
+        List<PropertyAsset> all = list(scoped()
                 .orderByAsc(PropertyAsset::getId));
         Map<Long, PropertyAsset> byId = new LinkedHashMap<>();
         for (PropertyAsset asset : all) {

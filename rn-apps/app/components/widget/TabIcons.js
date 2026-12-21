@@ -1,27 +1,18 @@
 /**
  * 底部导航 SVG 图标（事务 / 考勤 / 财账 / 聊天 / 我的）
- * 统一尺寸 24 视图、1.8 描边、圆头圆角；选中态呈现原始双色（深色主描边 + 蓝色强调），
+ * 统一尺寸 24 视图、1.8 描边、圆头圆角；选中态呈现原始双色（主描边 + 主题强调），
  * 未选中态统一为灰蓝色，保证图标与文字风格一致。
  */
 import React from 'react';
 import Svg, {Circle, Path, Rect} from 'react-native-svg';
 
-const ACTIVE_MAIN = '#1E293B';
-const ACTIVE_ACCENT = '#3B82F6';
-const INACTIVE = '#8A94A6';
+import {useAppTheme} from '../../utils/ThemeContext';
 
 const strokeProps = {
     strokeWidth: 1.8,
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
 };
-
-function getColors(focused) {
-    return {
-        main: focused ? ACTIVE_MAIN : INACTIVE,
-        accent: focused ? ACTIVE_ACCENT : INACTIVE,
-    };
-}
 
 function SvgBase({children}) {
     return (
@@ -31,8 +22,9 @@ function SvgBase({children}) {
     );
 }
 
-function TaskTabIcon({focused}) {
-    const {main, accent} = getColors(focused);
+function TaskTabIcon({focused, color: accent}) {
+    const {colors} = useAppTheme();
+    const main = focused ? colors.text : accent;
     return (
         <SvgBase>
             <Rect
@@ -51,8 +43,9 @@ function TaskTabIcon({focused}) {
     );
 }
 
-function AttendanceTabIcon({focused}) {
-    const {main, accent} = getColors(focused);
+function AttendanceTabIcon({focused, color: accent}) {
+    const {colors} = useAppTheme();
+    const main = focused ? colors.text : accent;
     return (
         <SvgBase>
             <Rect
@@ -72,8 +65,9 @@ function AttendanceTabIcon({focused}) {
     );
 }
 
-function FinanceTabIcon({focused}) {
-    const {main, accent} = getColors(focused);
+function FinanceTabIcon({focused, color: accent}) {
+    const {colors} = useAppTheme();
+    const main = focused ? colors.text : accent;
     return (
         <SvgBase>
             <Rect
@@ -93,8 +87,9 @@ function FinanceTabIcon({focused}) {
     );
 }
 
-function ChatTabIcon({focused}) {
-    const {main, accent} = getColors(focused);
+function ChatTabIcon({focused, color: accent}) {
+    const {colors} = useAppTheme();
+    const main = focused ? colors.text : accent;
     return (
         <SvgBase>
             <Path
@@ -108,8 +103,9 @@ function ChatTabIcon({focused}) {
     );
 }
 
-function MyTabIcon({focused}) {
-    const {main, accent} = getColors(focused);
+function MyTabIcon({focused, color: accent}) {
+    const {colors} = useAppTheme();
+    const main = focused ? colors.text : accent;
     return (
         <SvgBase>
             <Rect

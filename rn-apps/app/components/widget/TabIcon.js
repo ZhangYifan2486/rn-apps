@@ -10,12 +10,9 @@ const propTypes = {
     color: PropTypes.string,
 };
 
-const ACTIVE_COLOR = '#3B82F6';
-const INACTIVE_COLOR = '#8A94A6';
-
 function TabIcon({focused, title, color}) {
     const Icon = TAB_ICONS[title];
-    const textColor = focused ? ACTIVE_COLOR : INACTIVE_COLOR;
+
     return (
         <View style={styles.wrap}>
             {Icon ? <Icon focused={focused} color={color} /> : null}
@@ -23,7 +20,7 @@ function TabIcon({focused, title, color}) {
                 numberOfLines={1}
                 style={[
                     styles.label,
-                    {color: textColor},
+                    {color},
                     focused && styles.labelFocused,
                 ]}
             >

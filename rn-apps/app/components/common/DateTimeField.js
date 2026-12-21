@@ -1,3 +1,4 @@
+import {useThemeStyles} from '../../utils/ThemeContext';
 import React, {useState} from 'react';
 import {
     Keyboard, Modal, Platform, StyleSheet, Text, TouchableOpacity, View,
@@ -33,6 +34,7 @@ function pickerValue(value, mode, minimum) {
 export default function DateTimeField({
     label, value, onChange, mode = 'date', minimumDate, clearable = false, disabled = false,
 }) {
+    const {styles, colors, isDark} = useThemeStyles(createStyles);
     const [draft, setDraft] = useState(null);
     const isTime = mode === 'time';
     const minimum = minimumDate ? localDate(minimumDate) : undefined;
@@ -67,7 +69,7 @@ export default function DateTimeField({
                 onPress={open}
                 style={styles.trigger}
             >
-                <Svg width={16} height={16} viewBox="0 0 24 24" stroke="#4f6ef7" strokeWidth={1.8} fill="none">
+                <Svg width={16} height={16} viewBox="0 0 24 24" stroke={colors.accent} strokeWidth={1.8} fill="none">
                     {isTime ? (
                         <>
                             <Circle cx={12} cy={12} r={9} />
@@ -114,7 +116,8 @@ export default function DateTimeField({
                                 mode={mode}
                                 display="spinner"
                                 locale="zh-CN"
-                                themeVariant="light"
+                                themeVariant={isDark ? 'dark' : 'light'}
+                                textColor={colors.text}
                                 onChange={(_, date) => date && setDraft(date)}
                             />
                         </View>
@@ -125,19 +128,19 @@ export default function DateTimeField({
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     field: {
-        flexDirection: 'row', borderWidth: 1, borderColor: '#dbe2ee',
-        borderRadius: 10, backgroundColor: '#f8fafc', minHeight: 44,
+        flexDirection: 'row', borderWidth: 1, borderColor: colors.outline,
+        borderRadius: 10, backgroundColor: colors.field, minHeight: 44,
     },
     trigger: {flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 8, gap: 5},
-    value: {flex: 1, color: '#172033', fontSize: 13, fontVariant: ['tabular-nums']},
-    muted: {color: '#64748b'},
+    value: {flex: 1, color: colors.text, fontSize: 13, fontVariant: ['tabular-nums']},
+    muted: {color: colors.muted},
     clear: {alignItems: 'center', justifyContent: 'center', width: 28},
-    clearIcon: {fontSize: 20, color: '#64748b'},
+    clearIcon: {fontSize: 20, color: colors.muted},
     mask: {flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,23,42,0.4)'},
-    sheet: {backgroundColor: 'white', borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingBottom: 32},
+    sheet: {backgroundColor: colors.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingBottom: 32},
     bar: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
-    title: {fontWeight: '600', fontSize: 16, color: '#172033'},
-    control: {padding: 16, color: '#405ce0', fontSize: 16},
+    title: {fontWeight: '600', fontSize: 16, color: colors.text},
+    control: {padding: 16, color: colors.accent, fontSize: 16},
 });

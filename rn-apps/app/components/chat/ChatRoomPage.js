@@ -1,6 +1,7 @@
 /**
  * 一对一聊天会话页（独立 Stack 页面，不显示底部导航栏）
  */
+import {useThemeStyles} from '../../utils/ThemeContext';
 import React, {useCallback, useRef, useState} from 'react';
 import {
     ActivityIndicator,
@@ -41,6 +42,7 @@ const avatarText = (name) => {
 };
 
 export default function ChatRoomPage({route, navigation}) {
+    const {styles, colors} = useThemeStyles(createStyles);
     const insets = useSafeAreaInsets();
     const conversation = route?.params?.conversation || null;
     const conversationId = conversation?.id;
@@ -288,7 +290,7 @@ export default function ChatRoomPage({route, navigation}) {
                     >
                         {loading && !messages.length ? (
                             <View style={styles.centerBox}>
-                                <ActivityIndicator size="small" color="#4f6ef7" />
+                                <ActivityIndicator size="small" color={colors.accent} />
                                 <Text style={styles.centerText}>正在读取消息…</Text>
                             </View>
                         ) : null}
@@ -353,7 +355,7 @@ export default function ChatRoomPage({route, navigation}) {
                             value={input}
                             onChangeText={setInput}
                             placeholder="输入消息内容…"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             maxLength={2000}
                             multiline
                             editable={!sending}
@@ -378,10 +380,10 @@ export default function ChatRoomPage({route, navigation}) {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f4f6fb',
+        backgroundColor: colors.background,
     },
     header: {
         flexDirection: 'row',
@@ -389,7 +391,7 @@ const styles = StyleSheet.create({
         gap: 8,
         paddingHorizontal: 12,
         paddingBottom: 10,
-        backgroundColor: '#24292e',
+        backgroundColor: colors.header,
     },
     backButton: {
         paddingVertical: 4,
@@ -398,7 +400,7 @@ const styles = StyleSheet.create({
     backText: {
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#93c5fd',
+        color: colors.headerLink,
     },
     titleWrap: {
         flex: 1,
@@ -412,7 +414,7 @@ const styles = StyleSheet.create({
     subtitle: {
         marginTop: 2,
         fontSize: 11,
-        color: '#94a3b8',
+        color: colors.hint,
     },
     refreshButton: {
         paddingVertical: 6,
@@ -421,13 +423,13 @@ const styles = StyleSheet.create({
     refreshText: {
         fontSize: 12.5,
         fontWeight: '700',
-        color: '#93c5fd',
+        color: colors.headerLink,
     },
     errorText: {
         marginHorizontal: 14,
         marginTop: 8,
         fontSize: 12,
-        color: '#b91c1c',
+        color: colors.danger,
     },
     body: {
         flex: 1,
@@ -451,26 +453,26 @@ const styles = StyleSheet.create({
     },
     centerText: {
         fontSize: 12.5,
-        color: '#64748b',
+        color: colors.muted,
         lineHeight: 19,
         textAlign: 'center',
     },
     emptyTitle: {
         fontSize: 15,
         fontWeight: '800',
-        color: '#0f172a',
+        color: colors.text,
     },
     backListButton: {
         marginTop: 8,
         borderRadius: 12,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         paddingHorizontal: 16,
         paddingVertical: 9,
     },
     backListText: {
         fontSize: 13,
         fontWeight: '700',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     bubbleRow: {
         flexDirection: 'row',
@@ -487,14 +489,14 @@ const styles = StyleSheet.create({
         width: 28,
         height: 28,
         borderRadius: 10,
-        backgroundColor: '#e0e7ff',
+        backgroundColor: colors.tint,
         alignItems: 'center',
         justifyContent: 'center',
     },
     peerAvatarText: {
         fontSize: 11.5,
         fontWeight: '800',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     bubble: {
         maxWidth: '76%',
@@ -503,13 +505,13 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
     },
     bubbleMine: {
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         borderBottomRightRadius: 4,
     },
     bubblePeer: {
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
         borderBottomLeftRadius: 4,
     },
     bubbleText: {
@@ -517,10 +519,10 @@ const styles = StyleSheet.create({
         lineHeight: 20,
     },
     bubbleTextMine: {
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     bubbleTextPeer: {
-        color: '#0f172a',
+        color: colors.text,
     },
     bubbleTime: {
         marginTop: 5,
@@ -528,10 +530,10 @@ const styles = StyleSheet.create({
         alignSelf: 'flex-end',
     },
     bubbleTimeMine: {
-        color: 'rgba(255,255,255,0.78)',
+        color: colors.onPrimaryMuted,
     },
     bubbleTimePeer: {
-        color: '#94a3b8',
+        color: colors.hint,
     },
     composerRow: {
         flexDirection: 'row',
@@ -539,9 +541,9 @@ const styles = StyleSheet.create({
         gap: 8,
         paddingHorizontal: 12,
         paddingTop: 9,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderTopWidth: 1,
-        borderTopColor: '#e9ecf3',
+        borderTopColor: colors.border,
     },
     composerInput: {
         flex: 1,
@@ -550,19 +552,19 @@ const styles = StyleSheet.create({
         maxHeight: 92,
         borderRadius: 19,
         borderWidth: 1,
-        borderColor: '#dbe3f0',
-        backgroundColor: '#f8fafc',
+        borderColor: colors.outline,
+        backgroundColor: colors.field,
         paddingHorizontal: 13,
         paddingVertical: 9,
         fontSize: 13.5,
         lineHeight: 19,
-        color: '#0f172a',
+        color: colors.text,
     },
     sendButton: {
         height: 38,
         paddingHorizontal: 15,
         borderRadius: 19,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -572,6 +574,6 @@ const styles = StyleSheet.create({
     sendButtonText: {
         fontSize: 13,
         fontWeight: '700',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
 });

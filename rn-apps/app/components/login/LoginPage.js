@@ -2,6 +2,7 @@
  * 登录页
  * 登录成功后保存 token 并进入主 tab 页
  */
+import {useThemeStyles} from '../../utils/ThemeContext';
 import React, {useEffect, useState} from 'react';
 import {
     ActivityIndicator,
@@ -22,6 +23,7 @@ import {getServerUrl, setStaffUsername, setToken} from '../../utils/storage';
 import LoginSuccessOverlay from './LoginSuccessOverlay';
 
 export default function LoginPage({navigation}) {
+    const {styles, colors, isDark} = useThemeStyles(createStyles);
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -85,7 +87,7 @@ export default function LoginPage({navigation}) {
             style={styles.container}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-            <StatusBar barStyle="dark-content" backgroundColor="#f4f6fb" />
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
 
             {/* 背景柔和装饰光晕 */}
             <View style={styles.bgOrbTop} pointerEvents="none" />
@@ -123,7 +125,7 @@ export default function LoginPage({navigation}) {
                                     focusedField === 'username' && styles.inputFocused,
                                 ]}
                                 placeholder="请输入账号"
-                                placeholderTextColor="#94a3b8"
+                                placeholderTextColor={colors.hint}
                                 value={username}
                                 onChangeText={val => {
                                     setUsername(val);
@@ -148,7 +150,7 @@ export default function LoginPage({navigation}) {
                                 <TextInput
                                     style={styles.passwordInput}
                                     placeholder="请输入密码"
-                                    placeholderTextColor="#94a3b8"
+                                    placeholderTextColor={colors.hint}
                                     value={password}
                                     onChangeText={val => {
                                         setPassword(val);
@@ -186,7 +188,7 @@ export default function LoginPage({navigation}) {
                             disabled={loading}
                         >
                             {loading ? (
-                                <ActivityIndicator color="#ffffff" />
+                                <ActivityIndicator color={colors.onPrimary} />
                             ) : (
                                 <Text style={styles.buttonText}>登 录</Text>
                             )}
@@ -211,12 +213,12 @@ export default function LoginPage({navigation}) {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     container: {
         flex: 1,
         width: '100%',
         height: '100%',
-        backgroundColor: '#f4f6fb',
+        backgroundColor: colors.background,
         overflow: 'hidden',
     },
     scrollView: {
@@ -229,7 +231,7 @@ const styles = StyleSheet.create({
         width: 260,
         height: 260,
         borderRadius: 130,
-        backgroundColor: 'rgba(79, 110, 247, 0.12)',
+        backgroundColor: colors.primary + '22',
     },
     bgOrbBottom: {
         position: 'absolute',
@@ -238,7 +240,7 @@ const styles = StyleSheet.create({
         width: 280,
         height: 280,
         borderRadius: 140,
-        backgroundColor: 'rgba(56, 189, 248, 0.1)',
+        backgroundColor: colors.primary + '18',
     },
     scrollContent: {
         flexGrow: 1,
@@ -250,13 +252,13 @@ const styles = StyleSheet.create({
     card: {
         width: '100%',
         maxWidth: 420,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 22,
         paddingHorizontal: 26,
         paddingVertical: 30,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
-        shadowColor: '#0f172a',
+        borderColor: colors.border,
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 12},
         shadowOpacity: 0.08,
         shadowRadius: 28,
@@ -274,10 +276,10 @@ const styles = StyleSheet.create({
         width: 42,
         height: 42,
         borderRadius: 13,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 6},
         shadowOpacity: 0.3,
         shadowRadius: 12,
@@ -286,7 +288,7 @@ const styles = StyleSheet.create({
     brandBadgeText: {
         fontSize: 20,
         fontWeight: '800',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     brandMeta: {
         marginLeft: 12,
@@ -294,25 +296,25 @@ const styles = StyleSheet.create({
     brandName: {
         fontSize: 15,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
     },
     brandTag: {
         marginTop: 2,
         fontSize: 10,
         fontWeight: '600',
-        color: '#64748b',
+        color: colors.muted,
         letterSpacing: 1.4,
     },
     title: {
         fontSize: 26,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
         letterSpacing: 0.5,
     },
     subtitle: {
         marginTop: 6,
         fontSize: 13.5,
-        color: '#64748b',
+        color: colors.muted,
         lineHeight: 20,
     },
     form: {
@@ -324,27 +326,27 @@ const styles = StyleSheet.create({
     label: {
         fontSize: 13,
         fontWeight: '600',
-        color: '#334155',
+        color: colors.body,
         marginBottom: 8,
     },
     input: {
         height: 48,
         borderWidth: 1.2,
-        borderColor: '#e2e8f0',
+        borderColor: colors.outline,
         borderRadius: 12,
         paddingHorizontal: 14,
         fontSize: 15,
-        color: '#0f172a',
-        backgroundColor: '#f8fafc',
+        color: colors.text,
+        backgroundColor: colors.field,
     },
     passwordBox: {
         flexDirection: 'row',
         alignItems: 'center',
         height: 48,
         borderWidth: 1.2,
-        borderColor: '#e2e8f0',
+        borderColor: colors.outline,
         borderRadius: 12,
-        backgroundColor: '#f8fafc',
+        backgroundColor: colors.field,
         paddingLeft: 14,
         paddingRight: 8,
     },
@@ -352,11 +354,11 @@ const styles = StyleSheet.create({
         flex: 1,
         height: '100%',
         fontSize: 15,
-        color: '#0f172a',
+        color: colors.text,
     },
     inputFocused: {
-        borderColor: '#4f6ef7',
-        backgroundColor: '#ffffff',
+        borderColor: colors.accent,
+        backgroundColor: colors.card,
     },
     eyeButton: {
         paddingHorizontal: 10,
@@ -366,29 +368,29 @@ const styles = StyleSheet.create({
     eyeText: {
         fontSize: 12.5,
         fontWeight: '600',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     errorBox: {
         marginBottom: 14,
         paddingHorizontal: 12,
         paddingVertical: 9,
         borderRadius: 10,
-        backgroundColor: '#fef2f2',
+        backgroundColor: colors.dangerBg,
         borderWidth: 1,
-        borderColor: '#fecaca',
+        borderColor: colors.dangerBorder,
     },
     errorText: {
         fontSize: 12.5,
-        color: '#dc2626',
+        color: colors.danger,
     },
     button: {
         height: 50,
         borderRadius: 12,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
         marginTop: 8,
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 8},
         shadowOpacity: 0.3,
         shadowRadius: 16,
@@ -398,7 +400,7 @@ const styles = StyleSheet.create({
         opacity: 0.65,
     },
     buttonText: {
-        color: '#ffffff',
+        color: colors.onPrimary,
         fontSize: 16,
         fontWeight: '700',
         letterSpacing: 4,
@@ -411,11 +413,11 @@ const styles = StyleSheet.create({
         minHeight: 44,
         maxWidth: '100%',
     },
-    serverLink: {fontSize: 13, color: '#405ce0', fontWeight: '600'},
-    serverAddress: {marginLeft: 8, fontSize: 12, color: '#64748b', flexShrink: 1},
+    serverLink: {fontSize: 13, color: colors.accent, fontWeight: '600'},
+    serverAddress: {marginLeft: 8, fontSize: 12, color: colors.muted, flexShrink: 1},
     footerTip: {
         marginTop: 4,
         fontSize: 12,
-        color: '#94a3b8',
+        color: colors.hint,
     },
 });

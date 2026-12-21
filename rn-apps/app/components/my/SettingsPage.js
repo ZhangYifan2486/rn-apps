@@ -1,3 +1,4 @@
+import {useThemeStyles, palettes} from '../../utils/ThemeContext';
 import React, { useState } from 'react';
 import {
   Keyboard,
@@ -23,7 +24,12 @@ import {
 } from '../../utils/storage';
 import { DEFAULT_SERVER_URL, normalizeServerUrl } from '../../utils/serverUrl';
 
+const themes = [
+  ['blue', '蓝色'], ['yellow', '黄色'], ['green', '绿色'], ['black', '黑色'],
+];
+
 export default function SettingsPage({ navigation }) {
+  const {styles, colors, theme, setTheme} = useThemeStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [current] = useState(getServerUrl);
   const [value, setValue] = useState(current);
@@ -82,7 +88,7 @@ export default function SettingsPage({ navigation }) {
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <StatusBar barStyle="light-content" backgroundColor="#24292e" />
+      <StatusBar barStyle="light-content" backgroundColor={colors.header} />
       <View style={[styles.header, { paddingTop: insets.top }]}>
         <TouchableOpacity
           accessibilityRole="button"
@@ -102,6 +108,33 @@ export default function SettingsPage({ navigation }) {
             keyboardShouldPersistTaps="handled"
             bounces={false}
           >
+            <View style={styles.themePanel}>
+              <Text style={styles.label}>应用主题</Text>
+              <View style={styles.themeRow} accessibilityRole="radiogroup">
+                {themes.map(([key, label]) => {
+                  const checked = theme === key;
+                  const swatch = palettes[key];
+                  return (
+                    <TouchableOpacity
+                      key={key}
+                      accessibilityRole="radio"
+                      accessibilityLabel={label + '主题'}
+                      accessibilityState={{checked}}
+                      onPress={() => setTheme(key)}
+                      style={[styles.themeOption, checked && styles.themeSelected]}>
+                      <View style={[styles.swatch, {
+                        backgroundColor: key === 'black' ? swatch.background : swatch.primary,
+                      }]}>
+                        {checked && <Text style={[styles.tick, {
+                          color: key === 'black' ? swatch.text : swatch.onPrimary,
+                        }]}>✓</Text>}
+                      </View>
+                      <Text style={[styles.themeLabel, checked && styles.chosen]}>{label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
             <View style={styles.row}>
               <Text style={styles.label}>接口地址</Text>
               <TouchableOpacity
@@ -120,7 +153,7 @@ export default function SettingsPage({ navigation }) {
                 !!error && styles.invalid,
               ]}
               placeholder={DEFAULT_SERVER_URL}
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={colors.hint}
               value={value}
               onChangeText={edit}
               autoCapitalize="none"
@@ -205,16 +238,26 @@ export default function SettingsPage({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f4f6fb' },
+const createStyles = colors => StyleSheet.create({
+  themePanel: {paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border},
+  themeRow: {flexDirection: 'row', gap: 8, marginTop: 12},
+  themeOption: {
+    flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12,
+    backgroundColor: colors.field, borderWidth: 1, borderColor: colors.border,
+  },
+  themeSelected: {backgroundColor: colors.tint, borderColor: colors.accent},
+  swatch: {width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center'},
+  tick: {fontWeight: '800', fontSize: 17},
+  themeLabel: {fontSize: 13, color: colors.secondary, marginTop: 5},
+  screen: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#24292e',
+    backgroundColor: colors.header,
   },
   back: { width: 80, height: 48, justifyContent: 'center', paddingLeft: 14 },
-  backText: { fontSize: 15, color: '#93c5fd', fontWeight: '600' },
+  backText: { fontSize: 15, color: colors.headerLink, fontWeight: '600' },
   title: { fontSize: 17, color: '#fff', fontWeight: '700' },
   body: { flex: 1, padding: 12, alignItems: 'center' },
   panel: { flex: 1, width: '100%', maxWidth: 540 },
@@ -224,52 +267,52 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingTop: 6,
     borderRadius: 14,
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: '#e9ecf3',
+    borderColor: colors.border,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  label: { fontSize: 15, fontWeight: '700', color: '#0f172a' },
+  label: { fontSize: 15, fontWeight: '700', color: colors.text },
   restore: { minHeight: 44, justifyContent: 'center' },
-  link: { color: '#405ce0', fontWeight: '600', fontSize: 13 },
+  link: { color: colors.accent, fontWeight: '600', fontSize: 13 },
   input: {
     height: 48,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#dbe2ee',
-    backgroundColor: '#f8fafc',
+    borderColor: colors.outline,
+    backgroundColor: colors.field,
     paddingHorizontal: 12,
     fontSize: 15,
-    color: '#0f172a',
+    color: colors.text,
   },
-  focused: { borderColor: '#4f6ef7', backgroundColor: '#fff' },
-  invalid: { borderColor: '#dc2626' },
-  error: { color: '#dc2626', fontSize: 13, marginTop: 8 },
-  hint: { color: '#64748b', fontSize: 12, lineHeight: 18, marginTop: 8 },
+  focused: { borderColor: colors.accent, backgroundColor: colors.card },
+  invalid: { borderColor: colors.danger },
+  error: { color: colors.danger, fontSize: 13, marginTop: 8 },
+  hint: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 8 },
   add: {
     marginVertical: 10,
     minHeight: 44,
-    backgroundColor: '#eef2ff',
+    backgroundColor: colors.tint,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  success: { color: '#047857', fontSize: 13, fontWeight: '600' },
+  success: { color: colors.success, fontSize: 13, fontWeight: '600' },
   radio: {
     width: 18, height: 18, borderRadius: 9, marginRight: 10,
-    borderWidth: 1, borderColor: '#94a3b8',
+    borderWidth: 1, borderColor: colors.hint,
   },
-  checked: { borderWidth: 5, borderColor: '#405ce0' },
+  checked: { borderWidth: 5, borderColor: colors.accent },
   history: { flex: 1, minHeight: 96, marginTop: 12, paddingTop: 12, paddingBottom: 4 },
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#dbe2ee',
+    borderTopColor: colors.outline,
     marginTop: 6,
   },
   historyChoice: {
@@ -279,13 +322,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
   },
-  historyUrl: { flex: 1, fontSize: 14, color: '#334155', marginRight: 8 },
-  chosen: { color: '#405ce0', fontWeight: '600' },
+  historyUrl: { flex: 1, fontSize: 14, color: colors.body, marginRight: 8 },
+  chosen: { color: colors.accent, fontWeight: '600' },
   forget: { minHeight: 46, justifyContent: 'center', paddingLeft: 18 },
-  forgetText: { color: '#b91c1c', fontSize: 13 },
+  forgetText: { color: colors.danger, fontSize: 13 },
   notice: {
     fontSize: 13,
-    color: '#64748b',
+    color: colors.muted,
     lineHeight: 20,
     marginVertical: 10,
   },
@@ -293,9 +336,9 @@ const styles = StyleSheet.create({
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#4f6ef7',
+    backgroundColor: colors.primary,
     borderRadius: 12,
   },
   disabled: { opacity: 0.5 },
-  saveText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  saveText: { fontSize: 15, fontWeight: '700', color: colors.onPrimary },
 });

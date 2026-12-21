@@ -4,11 +4,13 @@
  *  - 有 token  -> 进入主 tab 页
  *  - 无 token  -> 进入登录页
  */
+import {useThemeStyles} from '../../utils/ThemeContext';
 import React, {useEffect} from 'react';
 import {ActivityIndicator, StatusBar, StyleSheet, Text, View} from 'react-native';
 import {hasToken} from '../../utils/storage';
 
 export default function SplashPage({navigation}) {
+    const {styles, colors} = useThemeStyles(createStyles);
     useEffect(() => {
         const timer = setTimeout(() => {
             navigation.replace(hasToken() ? 'MainTabs' : 'LoginPage');
@@ -18,7 +20,7 @@ export default function SplashPage({navigation}) {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="#0f172a" />
+            <StatusBar barStyle="light-content" backgroundColor={colors.splash} />
 
             {/* 背景氛围光晕 */}
             <View style={styles.glowTop} pointerEvents="none" />
@@ -32,7 +34,7 @@ export default function SplashPage({navigation}) {
                 <Text style={styles.slogan}>厂区沟通，从这里开始</Text>
 
                 <View style={styles.loadingRow}>
-                    <ActivityIndicator size="small" color="#7b92f9" />
+                    <ActivityIndicator size="small" color={colors.headerLink} />
                     <Text style={styles.loadingText}>正在进入工作台…</Text>
                 </View>
             </View>
@@ -42,12 +44,12 @@ export default function SplashPage({navigation}) {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     container: {
         flex: 1,
         width: '100%',
         height: '100%',
-        backgroundColor: '#0f172a',
+        backgroundColor: colors.splash,
         justifyContent: 'center',
         alignItems: 'center',
         overflow: 'hidden',
@@ -60,7 +62,7 @@ const styles = StyleSheet.create({
         width: 300,
         height: 300,
         borderRadius: 150,
-        backgroundColor: 'rgba(79, 110, 247, 0.22)',
+        backgroundColor: colors.primary + '22',
     },
     glowBottom: {
         position: 'absolute',
@@ -69,7 +71,7 @@ const styles = StyleSheet.create({
         width: 320,
         height: 320,
         borderRadius: 160,
-        backgroundColor: 'rgba(56, 189, 248, 0.14)',
+        backgroundColor: colors.primary + '18',
     },
     centerCard: {
         alignItems: 'center',
@@ -78,11 +80,11 @@ const styles = StyleSheet.create({
         width: 72,
         height: 72,
         borderRadius: 22,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 20,
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 10},
         shadowOpacity: 0.45,
         shadowRadius: 20,
@@ -91,7 +93,7 @@ const styles = StyleSheet.create({
     badgeText: {
         fontSize: 34,
         fontWeight: '800',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     logo: {
         fontSize: 36,

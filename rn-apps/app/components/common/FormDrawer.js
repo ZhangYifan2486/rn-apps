@@ -1,3 +1,4 @@
+import {useThemeStyles} from '../../utils/ThemeContext';
 import React, {useMemo, useState} from 'react';
 import {
     ActivityIndicator, Animated, KeyboardAvoidingView, Modal, PanResponder, Platform,
@@ -9,6 +10,7 @@ export default function FormDrawer({
     visible, title, subtitle, children, error, submitting, submitDisabled,
     onClose, onSubmit, submitLabel,
 }) {
+    const {styles, colors} = useThemeStyles(createStyles);
     const insets = useSafeAreaInsets();
     const [offset] = useState(() => new Animated.Value(0));
     const disabled = submitting || submitDisabled;
@@ -87,7 +89,7 @@ export default function FormDrawer({
                                 onPress={onSubmit}
                                 disabled={disabled}
                             >
-                                {submitting ? <ActivityIndicator color="#fff" /> :
+                                {submitting ? <ActivityIndicator color={colors.onPrimary} /> :
                                     <Text style={styles.submitText}>{submitLabel}</Text>}
                             </TouchableOpacity>
                         </View>
@@ -98,27 +100,27 @@ export default function FormDrawer({
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     mask: {flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,23,42,0.42)'},
     drawer: {
-        height: '90%', width: '100%', paddingHorizontal: 20, backgroundColor: '#fff',
+        height: '90%', width: '100%', paddingHorizontal: 20, backgroundColor: colors.card,
         borderTopLeftRadius: 24, borderTopRightRadius: 24,
     },
     handle: {
         width: 42, height: 5, borderRadius: 3, alignSelf: 'center',
-        backgroundColor: '#cbd5e1', marginVertical: 12,
+        backgroundColor: colors.line, marginVertical: 12,
     },
-    title: {fontSize: 18, fontWeight: '700', color: '#0f172a'},
-    subtitle: {fontSize: 13, lineHeight: 19, color: '#64748b', marginTop: 4},
+    title: {fontSize: 18, fontWeight: '700', color: colors.text},
+    subtitle: {fontSize: 13, lineHeight: 19, color: colors.muted, marginTop: 4},
     body: {flex: 1},
     content: {paddingBottom: 16},
-    footer: {borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#dbe2ee', paddingTop: 12},
-    error: {fontSize: 13, color: '#b91c1c', marginBottom: 10},
+    footer: {borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.outline, paddingTop: 12},
+    error: {fontSize: 13, color: colors.danger, marginBottom: 10},
     actions: {flexDirection: 'row', gap: 10, marginBottom: 4},
     button: {flex: 1, height: 46, borderRadius: 11, justifyContent: 'center', alignItems: 'center'},
-    cancel: {backgroundColor: '#f1f5f9'},
-    cancelText: {fontSize: 15, fontWeight: '600', color: '#475569'},
-    submit: {backgroundColor: '#4f6ef7'},
-    submitText: {fontSize: 15, fontWeight: '700', color: '#fff'},
+    cancel: {backgroundColor: colors.subtle},
+    cancelText: {fontSize: 15, fontWeight: '600', color: colors.secondary},
+    submit: {backgroundColor: colors.primary},
+    submitText: {fontSize: 15, fontWeight: '700', color: colors.onPrimary},
     disabled: {opacity: 0.55},
 });

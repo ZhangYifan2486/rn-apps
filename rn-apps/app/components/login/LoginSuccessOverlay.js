@@ -2,10 +2,12 @@
  * 登录成功过渡动画
  * 登录接口返回 token 后覆盖在登录页之上播放，同时登录页延迟跳转主界面。
  */
+import {useThemeStyles} from '../../utils/ThemeContext';
 import React, {useEffect, useRef} from 'react';
 import {Animated, Easing, StyleSheet, Text, View} from 'react-native';
 
 export default function LoginSuccessOverlay() {
+    const {styles} = useThemeStyles(createStyles);
     const overlayOpacity = useRef(new Animated.Value(0)).current;
     const badgeScale = useRef(new Animated.Value(0.4)).current;
     const ringScale = useRef(new Animated.Value(0.7)).current;
@@ -85,12 +87,12 @@ export default function LoginSuccessOverlay() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     overlay: {
         ...StyleSheet.absoluteFillObject,
         zIndex: 20,
         elevation: 20,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.banner,
         justifyContent: 'center',
         alignItems: 'center',
         overflow: 'hidden',
@@ -130,10 +132,10 @@ const styles = StyleSheet.create({
         width: 84,
         height: 84,
         borderRadius: 42,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: '#0f172a',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 10},
         shadowOpacity: 0.25,
         shadowRadius: 20,
@@ -142,20 +144,20 @@ const styles = StyleSheet.create({
     check: {
         fontSize: 42,
         fontWeight: '800',
-        color: '#4f6ef7',
+        color: colors.accent,
         lineHeight: 48,
     },
     title: {
         marginTop: 30,
         fontSize: 24,
         fontWeight: '800',
-        color: '#ffffff',
+        color: colors.bannerText,
         letterSpacing: 2,
     },
     subtitle: {
         marginTop: 8,
         fontSize: 13,
-        color: 'rgba(255, 255, 255, 0.82)',
+        color: colors.bannerMuted,
         letterSpacing: 1,
     },
 });

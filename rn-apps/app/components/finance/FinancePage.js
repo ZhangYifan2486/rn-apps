@@ -6,6 +6,7 @@
  *  - 记账（资金增加/扣减，POST /api/property/funds/{id}/transactions）：右下角浮动按钮
  * 页面展示所有资金与资产的账目，不做本地假数据。
  */
+import {useThemeStyles} from '../../utils/ThemeContext';
 import FormDrawer from '../common/FormDrawer';
 import DateTimeField, {formatPickerValue} from '../common/DateTimeField';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
@@ -21,13 +22,24 @@ import {
 } from 'react-native';
 import {propertyApi} from '../../api';
 
-const FUND_ACTIONS = {
-    INCREASE: {label: '增加', color: '#059669', bg: '#ecfdf5', icon: '↑'},
-    DECREASE: {label: '扣减', color: '#dc2626', bg: '#fef2f2', icon: '↓'},
-    CREATE: {label: '创建', color: '#4f6ef7', bg: '#eef2ff', icon: '•'},
-    UPDATE: {label: '更新', color: '#64748b', bg: '#f1f5f9', icon: '•'},
-    ARCHIVE: {label: '归档', color: '#64748b', bg: '#f1f5f9', icon: '•'},
-};
+const CATEGORY_ICONS = [
+    [/餐|吃饭|食品|美食|饮食/, '🍜'],
+    [/交通|车费|打车|出行|加油/, '🚗'],
+    [/购物|日用|超市|服饰/, '🛍️'],
+    [/工资|薪资|奖金/, '💰'],
+    [/住房|房租|房贷|物业/, '🏠'],
+    [/医疗|健康|药品/, '💊'],
+    [/娱乐|游戏|电影/, '🎬'],
+    [/学习|教育|书籍/, '📚'],
+    [/水电|电费|燃气/, '💡'],
+    [/通讯|话费|网费/, '📱'],
+    [/转账|还款/, '⇄'],
+];
+
+function categoryIcon(name) {
+    return CATEGORY_ICONS.find(([pattern]) => pattern.test(name))?.[1]
+        ?? Array.from(name.trim())[0] ?? '…';
+}
 
 const ASSET_ACTIONS = {
     PURCHASE: '购入登记',
@@ -90,6 +102,14 @@ const createFundAccountForm = () => ({
 });
 
 export default function FinancePage() {
+    const {styles, colors} = useThemeStyles(createStyles);
+    const FUND_ACTIONS = {
+        INCREASE: {label: '增加', color: colors.success, bg: colors.successBg, icon: '↑'},
+        DECREASE: {label: '扣减', color: colors.danger, bg: colors.dangerBg, icon: '↓'},
+        CREATE: {label: '创建', color: colors.accent, bg: colors.tint, icon: '•'},
+        UPDATE: {label: '更新', color: colors.muted, bg: colors.subtle, icon: '•'},
+        ARCHIVE: {label: '归档', color: colors.muted, bg: colors.subtle, icon: '•'},
+    };
     const [tab, setTab] = useState('fund');
     const [fundsExpanded, setFundsExpanded] = useState(false);
     const [fundLogsExpanded, setFundLogsExpanded] = useState(true);
@@ -387,8 +407,8 @@ export default function FinancePage() {
     const renderFundLog = item => {
         const meta = FUND_ACTIONS[item.action] || {
             label: item.action || '流水',
-            color: '#64748b',
-            bg: '#f1f5f9',
+            color: colors.muted,
+            bg: colors.subtle,
             icon: '•',
         };
         const isIncrease = item.action === 'INCREASE';
@@ -435,7 +455,7 @@ export default function FinancePage() {
                     </View>
                     <View style={styles.overviewCard}>
                         <Text style={styles.overviewLabel}>资产估值合计（元）</Text>
-                        <Text style={[styles.overviewValue, {color: '#0891b2'}]}>
+                        <Text style={[styles.overviewValue, {color: colors.cyan}]}>
                             ¥{formatMoney(summary.assetValue)}
                         </Text>
                         <Text style={styles.overviewSub}>{summary.assetCount} 项资产</Text>
@@ -504,7 +524,7 @@ export default function FinancePage() {
             >
                 {loading ? (
                     <View style={styles.loadingBox}>
-                        <ActivityIndicator color="#4f6ef7" />
+                        <ActivityIndicator color={colors.accent} />
                         <Text style={styles.loadingText}>正在加载财账数据…</Text>
                     </View>
                 ) : tab === 'fund' ? (
@@ -533,7 +553,7 @@ export default function FinancePage() {
                                         <View
                                             style={[
                                                 styles.recordIconBox,
-                                                {backgroundColor: '#eef2ff'},
+                                                {backgroundColor: colors.tint},
                                             ]}
                                         >
                                             <Text style={styles.recordIcon}>💳</Text>
@@ -556,8 +576,8 @@ export default function FinancePage() {
                                                     styles.badge,
                                                     {
                                                         backgroundColor: active
-                                                            ? '#ecfdf5'
-                                                            : '#f1f5f9',
+                                                            ? colors.successBg
+                                                            : colors.subtle,
                                                     },
                                                 ]}
                                             >
@@ -566,8 +586,8 @@ export default function FinancePage() {
                                                         styles.badgeText,
                                                         {
                                                             color: active
-                                                                ? '#059669'
-                                                                : '#64748b',
+                                                                ? colors.success
+                                                                : colors.muted,
                                                         },
                                                     ]}
                                                 >
@@ -627,7 +647,7 @@ export default function FinancePage() {
                                     <View
                                         style={[
                                             styles.recordIconBox,
-                                            {backgroundColor: '#ecfeff'},
+                                            {backgroundColor: colors.cyanBg},
                                         ]}
                                     >
                                         <Text style={styles.recordIcon}>🏷️</Text>
@@ -666,7 +686,7 @@ export default function FinancePage() {
                                     <View
                                         style={[
                                             styles.recordIconBox,
-                                            {backgroundColor: '#ecfeff'},
+                                            {backgroundColor: colors.cyanBg},
                                         ]}
                                     >
                                         <Text style={styles.recordIcon}>🧾</Text>
@@ -737,7 +757,7 @@ export default function FinancePage() {
                                 }))
                             }
                             placeholder="请输入资金名称"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             maxLength={128}
                         />
 
@@ -752,7 +772,7 @@ export default function FinancePage() {
                                 }))
                             }
                             placeholder="例如：工商银行基本户"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             maxLength={128}
                         />
 
@@ -767,7 +787,7 @@ export default function FinancePage() {
                                 }))
                             }
                             placeholder="请输入账户号码"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             maxLength={128}
                         />
 
@@ -782,7 +802,7 @@ export default function FinancePage() {
                                 }))
                             }
                             placeholder="可填写账户说明"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             maxLength={500}
                         />
                     </>
@@ -887,7 +907,7 @@ export default function FinancePage() {
                                 setFundForm(prev => ({...prev, amount: value}))
                             }
                             placeholder="0.00"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             keyboardType="decimal-pad"
                         />
 
@@ -928,57 +948,31 @@ export default function FinancePage() {
                         {categories.length === 0 ? (
                             <Text style={styles.modalHint}>暂无启用中的资金分类</Text>
                         ) : (
-                            <View style={styles.chipRow}>
-                                <TouchableOpacity
-                                    style={[
-                                        styles.chip,
-                                        fundForm.categoryId == null &&
-                                            styles.chipActive,
-                                    ]}
-                                    onPress={() =>
-                                        setFundForm(prev => ({
-                                            ...prev,
-                                            categoryId: null,
-                                        }))
-                                    }
-                                    activeOpacity={0.8}
-                                >
-                                    <Text
-                                        style={[
-                                            styles.chipText,
-                                            fundForm.categoryId == null &&
-                                                styles.chipTextActive,
-                                        ]}
-                                    >
-                                        不指定
-                                    </Text>
-                                </TouchableOpacity>
-                                {categories.map(item => {
-                                    const active =
-                                        fundForm.categoryId === item.id;
+                            <View style={styles.categoryGrid} accessibilityRole="radiogroup">
+                                {[{id: null, name: '不指定'}, ...categories].map(({id, name}) => {
+                                    const active = fundForm.categoryId === id;
                                     return (
                                         <TouchableOpacity
-                                            key={item.id}
-                                            style={[
-                                                styles.chip,
-                                                active && styles.chipActive,
-                                            ]}
-                                            onPress={() =>
-                                                setFundForm(prev => ({
-                                                    ...prev,
-                                                    categoryId: item.id,
-                                                }))
-                                            }
-                                            activeOpacity={0.8}
+                                            key={id ?? 'none'}
+                                            accessibilityRole="radio"
+                                            accessibilityLabel={name}
+                                            accessibilityState={{checked: active}}
+                                            style={styles.categoryOption}
+                                            onPress={() => setFundForm(prev => ({...prev, categoryId: id}))}
+                                            activeOpacity={0.65}
                                         >
-                                            <Text
-                                                style={[
-                                                    styles.chipText,
-                                                    active &&
-                                                        styles.chipTextActive,
-                                                ]}
-                                            >
-                                                {item.name}
+                                            <View style={[styles.categoryCircle, active && styles.categorySelected]}>
+                                                <Text style={[styles.categoryIcon, active && styles.categoryIconSelected]}>
+                                                    {id == null ? '∅' : categoryIcon(name)}
+                                                </Text>
+                                                {active && (
+                                                    <View style={styles.categoryCheck}>
+                                                        <Text style={styles.categoryTick}>✓</Text>
+                                                    </View>
+                                                )}
+                                            </View>
+                                            <Text style={[styles.categoryLabel, active && styles.chipTextActive]}>
+                                                {name}
                                             </Text>
                                         </TouchableOpacity>
                                     );
@@ -994,7 +988,7 @@ export default function FinancePage() {
                                 setFundForm(prev => ({...prev, remark: value}))
                             }
                             placeholder="可填写用途说明"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             maxLength={500}
                         />
                     </>
@@ -1008,7 +1002,7 @@ export default function FinancePage() {
                                 setAssetForm(prev => ({...prev, name: value}))
                             }
                             placeholder="请输入资产名称"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             maxLength={128}
                         />
 
@@ -1020,7 +1014,7 @@ export default function FinancePage() {
                                 setAssetForm(prev => ({...prev, category: value}))
                             }
                             placeholder="如：办公设备、车辆"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             maxLength={100}
                         />
 
@@ -1035,7 +1029,7 @@ export default function FinancePage() {
                                 }))
                             }
                             placeholder="0.00"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             keyboardType="numeric"
                         />
 
@@ -1050,7 +1044,7 @@ export default function FinancePage() {
                                 }))
                             }
                             placeholder="0.00"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             keyboardType="numeric"
                         />
 
@@ -1062,7 +1056,7 @@ export default function FinancePage() {
                                 setAssetForm(prev => ({...prev, remark: value}))
                             }
                             placeholder="可填写资产说明"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             maxLength={500}
                         />
                     </>
@@ -1072,10 +1066,10 @@ export default function FinancePage() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f4f6fb',
+        backgroundColor: colors.background,
     },
     scroll: {
         flex: 1,
@@ -1095,10 +1089,10 @@ const styles = StyleSheet.create({
         width: 54,
         height: 54,
         borderRadius: 27,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 6},
         shadowOpacity: 0.32,
         shadowRadius: 9,
@@ -1108,7 +1102,7 @@ const styles = StyleSheet.create({
     recordButtonText: {
         fontSize: 13,
         fontWeight: '800',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     overviewRow: {
         flexDirection: 'row',
@@ -1116,31 +1110,31 @@ const styles = StyleSheet.create({
     },
     overviewCard: {
         flex: 1,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 12,
         padding: 10,
         marginHorizontal: 3,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
     },
     overviewLabel: {
         fontSize: 10.5,
-        color: '#64748b',
+        color: colors.muted,
     },
     overviewValue: {
         marginTop: 5,
         fontSize: 16,
         fontWeight: '800',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     overviewSub: {
         marginTop: 3,
         fontSize: 10.5,
-        color: '#94a3b8',
+        color: colors.hint,
     },
     segment: {
         flexDirection: 'row',
-        backgroundColor: '#e8ecf7',
+        backgroundColor: colors.subtle,
         borderRadius: 10,
         padding: 3,
         marginBottom: 10,
@@ -1153,8 +1147,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     segmentItemActive: {
-        backgroundColor: '#ffffff',
-        shadowColor: '#0f172a',
+        backgroundColor: colors.card,
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 2},
         shadowOpacity: 0.08,
         shadowRadius: 6,
@@ -1163,45 +1157,45 @@ const styles = StyleSheet.create({
     segmentText: {
         fontSize: 12.5,
         fontWeight: '600',
-        color: '#64748b',
+        color: colors.muted,
     },
     segmentTextActive: {
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     noticeBox: {
         marginBottom: 8,
         paddingHorizontal: 10,
         paddingVertical: 6,
         borderRadius: 8,
-        backgroundColor: '#ecfdf5',
+        backgroundColor: colors.successBg,
         borderWidth: 1,
-        borderColor: '#a7f3d0',
+        borderColor: colors.successBorder,
     },
     noticeText: {
         fontSize: 12,
-        color: '#047857',
+        color: colors.success,
     },
     errorBox: {
         marginBottom: 8,
         paddingHorizontal: 10,
         paddingVertical: 6,
         borderRadius: 8,
-        backgroundColor: '#fef2f2',
+        backgroundColor: colors.dangerBg,
         borderWidth: 1,
-        borderColor: '#fecaca',
+        borderColor: colors.dangerBorder,
     },
     errorText: {
         fontSize: 12,
-        color: '#dc2626',
+        color: colors.danger,
     },
     addButton: {
         height: 36,
         borderRadius: 10,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 10,
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 4},
         shadowOpacity: 0.22,
         shadowRadius: 8,
@@ -1210,20 +1204,20 @@ const styles = StyleSheet.create({
     addButtonText: {
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     loadingBox: {
         paddingVertical: 30,
         alignItems: 'center',
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
     },
     loadingText: {
         marginTop: 8,
         fontSize: 12,
-        color: '#64748b',
+        color: colors.muted,
     },
     sectionTitle: {
         marginTop: 2,
@@ -1231,7 +1225,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 2,
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
     },
     collapsibleHeader: {
         flexDirection: 'row',
@@ -1245,22 +1239,22 @@ const styles = StyleSheet.create({
     collapsibleTitle: {
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
     },
     collapsibleToggle: {
         fontSize: 11.5,
         fontWeight: '600',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     recordCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 12,
         padding: 9,
         marginBottom: 7,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
     },
     recordIconBox: {
         width: 34,
@@ -1283,12 +1277,12 @@ const styles = StyleSheet.create({
     recordTitle: {
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
     },
     recordMeta: {
         marginTop: 3,
         fontSize: 11,
-        color: '#64748b',
+        color: colors.muted,
         lineHeight: 15,
     },
     recordAmount: {
@@ -1303,7 +1297,7 @@ const styles = StyleSheet.create({
     accountBalance: {
         fontSize: 13,
         fontWeight: '800',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     badge: {
         marginTop: 3,
@@ -1319,28 +1313,28 @@ const styles = StyleSheet.create({
         marginLeft: 8,
         fontSize: 12.5,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
     },
     emptyInline: {
         paddingVertical: 12,
         borderRadius: 12,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
         alignItems: 'center',
         marginBottom: 10,
     },
     emptyInlineText: {
         fontSize: 12,
-        color: '#94a3b8',
+        color: colors.hint,
     },
     emptyBox: {
         paddingVertical: 26,
         paddingHorizontal: 16,
         borderRadius: 12,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
         alignItems: 'center',
         marginBottom: 10,
     },
@@ -1351,24 +1345,24 @@ const styles = StyleSheet.create({
         marginTop: 8,
         fontSize: 14,
         fontWeight: '700',
-        color: '#334155',
+        color: colors.body,
     },
     emptyDesc: {
         marginTop: 4,
         fontSize: 12,
-        color: '#94a3b8',
+        color: colors.hint,
         textAlign: 'center',
     },
     footerTip: {
         marginTop: 4,
         fontSize: 11,
-        color: '#94a3b8',
+        color: colors.hint,
         textAlign: 'center',
     },
-    amountInput: {height: 56, fontSize: 24, fontWeight: '600', color: '#172033'},
+    amountInput: {height: 56, fontSize: 24, fontWeight: '600', color: colors.text},
     modalHint: {
         fontSize: 12,
-        color: '#94a3b8',
+        color: colors.hint,
         lineHeight: 18,
     },
     fieldLabel: {
@@ -1376,15 +1370,15 @@ const styles = StyleSheet.create({
         marginBottom: 6,
         fontSize: 12.5,
         fontWeight: '600',
-        color: '#334155',
+        color: colors.body,
     },
     timeHeading: {flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between'},
     timeFields: {flexDirection: 'row', gap: 12},
     timeField: {flex: 1},
-    resetTime: {fontSize: 13, fontWeight: '600', color: '#405ce0'},
+    resetTime: {fontSize: 13, fontWeight: '600', color: colors.accent},
     kindRow: {
         flexDirection: 'row',
-        backgroundColor: '#e8ecf7',
+        backgroundColor: colors.subtle,
         borderRadius: 11,
         padding: 4,
     },
@@ -1404,12 +1398,56 @@ const styles = StyleSheet.create({
     kindChipText: {
         fontSize: 13.5,
         fontWeight: '600',
-        color: '#64748b',
+        color: colors.muted,
     },
     kindChipTextActive: {
         color: '#ffffff',
         fontWeight: '700',
     },
+    categoryGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        rowGap: 8,
+    },
+    categoryOption: {
+        width: '25%',
+        minWidth: 68,
+        alignItems: 'center',
+        paddingVertical: 5,
+        paddingHorizontal: 4,
+    },
+    categoryCircle: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.field,
+        borderWidth: 1,
+        borderColor: colors.outline,
+    },
+    categorySelected: {
+        backgroundColor: colors.tint,
+        borderColor: colors.accent,
+        borderWidth: 2,
+    },
+    categoryIcon: {fontSize: 23, fontWeight: '600', color: colors.secondary},
+    categoryIconSelected: {color: colors.accent},
+    categoryCheck: {
+        position: 'absolute',
+        bottom: -3,
+        right: -3,
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        borderWidth: 2,
+        borderColor: colors.card,
+        backgroundColor: colors.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    categoryTick: {fontSize: 12, lineHeight: 15, fontWeight: '800', color: colors.onPrimary},
+    categoryLabel: {marginTop: 6, fontSize: 13, fontWeight: '600', textAlign: 'center', color: colors.body},
     chipRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
@@ -1419,33 +1457,33 @@ const styles = StyleSheet.create({
         height: 32,
         borderRadius: 9,
         borderWidth: 1.2,
-        borderColor: '#e2e8f0',
-        backgroundColor: '#f8fafc',
+        borderColor: colors.outline,
+        backgroundColor: colors.field,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 8,
         marginBottom: 8,
     },
     chipActive: {
-        borderColor: '#4f6ef7',
-        backgroundColor: '#eef2ff',
+        borderColor: colors.accent,
+        backgroundColor: colors.tint,
     },
     chipText: {
         fontSize: 12.5,
         fontWeight: '600',
-        color: '#475569',
+        color: colors.secondary,
     },
     chipTextActive: {
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     input: {
         height: 44,
         borderRadius: 10,
         borderWidth: 1.2,
-        borderColor: '#e2e8f0',
-        backgroundColor: '#f8fafc',
+        borderColor: colors.outline,
+        backgroundColor: colors.field,
         paddingHorizontal: 12,
         fontSize: 14,
-        color: '#0f172a',
+        color: colors.text,
     },
 });

@@ -2,10 +2,11 @@
  * iOS 系统原生底部导航（仅 iOS 打包时引用）
  * - 使用 react-native-bottom-tabs：底层为系统原生 UITabBarController / SwiftUI TabView
  * - 毛玻璃/玻璃材质完全由系统提供（iOS 26+ 自动使用系统 Liquid Glass，旧系统使用系统材质）
- * - 图标使用 PNG 原彩图（tabBarIconRenderingMode: 'original'），不再使用 SVG 组件
+ * - 图标使用 PNG 模板图标，不再使用 SVG 组件
  * - Android 端保持 AppNavigator 中原有的自定义底栏，不引用本文件
  */
 import React from 'react';
+import {useAppTheme} from '../utils/ThemeContext';
 import {StyleSheet, View} from 'react-native';
 import {createNativeBottomTabNavigator} from '@bottom-tabs/react-navigation';
 import {useBottomTabBarHeight} from 'react-native-bottom-tabs';
@@ -42,7 +43,7 @@ const FinanceTab = withTabBarInset(FinancePage);
 const ChatTab = withTabBarInset(ChatPage);
 const MyTab = withTabBarInset(MyPage);
 
-// 原生底栏图标（72×72 透明 PNG，原图保留双色）
+// 原生底栏图标（72×72 透明 PNG，跟随主题着色）
 const TAB_ICONS = {
     TaskPage: require('../assets/tab-icons/tasks.png'),
     AttendancePage: require('../assets/tab-icons/attendance.png'),
@@ -51,30 +52,29 @@ const TAB_ICONS = {
     MyPage: require('../assets/tab-icons/profile.png'),
 };
 
-const ACTIVE_TINT = '#3B82F6';
-const INACTIVE_TINT = '#8A94A6';
-
 const tabOptions = (routeName, title) => ({
     title,
     tabBarLabel: title,
     tabBarIcon: () => TAB_ICONS[routeName],
-    tabBarIconRenderingMode: 'original',
+    tabBarIconRenderingMode: 'automatic',
 });
 
 export default function IosNativeMainTabs() {
+    const {colors, isDark} = useAppTheme();
     const insets = useSafeAreaInsets();
 
     return (
         <Tab.Navigator
             initialRouteName="TaskPage"
-            tabBarActiveTintColor={ACTIVE_TINT}
-            tabBarInactiveTintColor={INACTIVE_TINT}
+            tabBarActiveTintColor={colors.accent}
+            tabBarInactiveTintColor={colors.hint}
+            tabBarStyle={isDark ? {backgroundColor: colors.card} : undefined}
             labeled
             screenOptions={{
                 // 与原有布局保持一致的状态栏避让；背景交给系统原生底栏处理
                 sceneStyle: {
                     paddingTop: insets.top + 8,
-                    backgroundColor: '#f4f6fb',
+                    backgroundColor: colors.background,
                 },
             }}
         >

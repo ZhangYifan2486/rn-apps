@@ -46,8 +46,17 @@ class PropertyFundServiceImplTest {
 
     private PropertyFundServiceImpl fundService;
 
+    @org.junit.jupiter.api.AfterEach
+    void clearScope() {
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+    }
+
     @BeforeEach
     void setUp() {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.setAttribute("loginUserType", "ADMIN");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+            new org.springframework.web.context.request.ServletRequestAttributes(request));
         fundService = new PropertyFundServiceImpl(logMapper, categoryMapper, staffMapper);
         ReflectionTestUtils.setField(fundService, "baseMapper", fundMapper);
     }

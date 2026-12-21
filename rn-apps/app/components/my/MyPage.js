@@ -2,6 +2,7 @@
  * 我的页
  * 展示当前登录职员信息（/api/staff/me），支持退出登录。
  */
+import {useThemeStyles} from '../../utils/ThemeContext';
 import React, {useCallback, useEffect, useState} from 'react';
 import {
     ActivityIndicator,
@@ -36,6 +37,7 @@ const maskIdNumber = idNumber => {
 };
 
 export default function MyPage({navigation}) {
+    const {styles, colors} = useThemeStyles(createStyles);
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -126,7 +128,7 @@ export default function MyPage({navigation}) {
             >
                 {loading ? (
                     <View style={styles.loadingBox}>
-                        <ActivityIndicator color="#4f6ef7" />
+                        <ActivityIndicator color={colors.accent} />
                         <Text style={styles.loadingText}>正在加载个人信息…</Text>
                     </View>
                 ) : error ? (
@@ -166,19 +168,19 @@ export default function MyPage({navigation}) {
 
                 <TouchableOpacity
                     accessibilityRole="button"
-                    accessibilityLabel="设置，接口地址"
+                    accessibilityLabel="设置，主题与接口地址"
                     style={styles.settingsButton}
                     onPress={() => navigation.navigate('SettingsPage')}
                     activeOpacity={0.8}
                 >
                     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none"
-                         stroke="#4f6ef7" strokeWidth={1.8} strokeLinecap="round">
+                         stroke={colors.accent} strokeWidth={1.8} strokeLinecap="round">
                         <Path d="M3 7h4m6 0h8M3 17h8m6 0h4" />
                         <Circle cx={10} cy={7} r={3} />
                         <Circle cx={14} cy={17} r={3} />
                     </Svg>
                     <Text style={styles.settingsTitle}>设置</Text>
-                    <Text style={styles.settingsHint}>接口地址</Text>
+                    <Text style={styles.settingsHint}>主题 · 接口地址</Text>
                     <Text style={styles.chevron}>›</Text>
                 </TouchableOpacity>
 
@@ -239,10 +241,10 @@ export default function MyPage({navigation}) {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f4f6fb',
+        backgroundColor: colors.background,
     },
     scroll: {
         flex: 1,
@@ -258,11 +260,11 @@ const styles = StyleSheet.create({
     profileCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.banner,
         borderRadius: 14,
         padding: 12,
         marginBottom: 10,
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 5},
         shadowOpacity: 0.22,
         shadowRadius: 10,
@@ -281,7 +283,7 @@ const styles = StyleSheet.create({
     avatarText: {
         fontSize: 20,
         fontWeight: '800',
-        color: '#ffffff',
+        color: colors.bannerText,
     },
     profileMeta: {
         flex: 1,
@@ -290,7 +292,7 @@ const styles = StyleSheet.create({
     name: {
         fontSize: 17,
         fontWeight: '800',
-        color: '#ffffff',
+        color: colors.bannerText,
     },
     roleRow: {
         flexDirection: 'row',
@@ -306,37 +308,37 @@ const styles = StyleSheet.create({
     roleBadgeText: {
         fontSize: 10.5,
         fontWeight: '700',
-        color: '#ffffff',
+        color: colors.bannerText,
     },
     deptText: {
         flex: 1,
         marginLeft: 6,
         fontSize: 11.5,
-        color: 'rgba(255, 255, 255, 0.86)',
+        color: colors.bannerMuted,
     },
     loadingBox: {
         paddingVertical: 24,
         alignItems: 'center',
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
     },
     loadingText: {
         marginTop: 8,
         fontSize: 12,
-        color: '#64748b',
+        color: colors.muted,
     },
     errorBox: {
         padding: 12,
         borderRadius: 12,
-        backgroundColor: '#fef2f2',
+        backgroundColor: colors.dangerBg,
         borderWidth: 1,
-        borderColor: '#fecaca',
+        borderColor: colors.dangerBorder,
     },
     errorText: {
         fontSize: 12,
-        color: '#dc2626',
+        color: colors.danger,
     },
     retryButton: {
         alignSelf: 'flex-start',
@@ -344,27 +346,27 @@ const styles = StyleSheet.create({
         paddingHorizontal: 10,
         paddingVertical: 5,
         borderRadius: 7,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderWidth: 1,
-        borderColor: '#fecaca',
+        borderColor: colors.dangerBorder,
     },
     retryText: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#dc2626',
+        color: colors.danger,
     },
     infoCard: {
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 12,
         paddingHorizontal: 12,
         paddingVertical: 9,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
     },
     infoTitle: {
         fontSize: 12.5,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
         marginBottom: 2,
     },
     infoRow: {
@@ -373,67 +375,67 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: 7,
         borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
+        borderBottomColor: colors.subtle,
     },
     infoRowLast: {
         borderBottomWidth: 0,
     },
     infoLabel: {
         fontSize: 12.5,
-        color: '#64748b',
+        color: colors.muted,
     },
     infoValue: {
         flex: 1,
         marginLeft: 12,
         fontSize: 12.5,
         fontWeight: '600',
-        color: '#0f172a',
+        color: colors.text,
         textAlign: 'right',
     },
     emptyInfo: {
         marginTop: 5,
         fontSize: 12,
-        color: '#94a3b8',
+        color: colors.hint,
     },
     settingsButton: {
         marginTop: 10,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 12,
         paddingHorizontal: 12,
         minHeight: 50,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
     },
     settingsTitle: {
         flex: 1,
         marginLeft: 9,
         fontSize: 14,
         fontWeight: '600',
-        color: '#0f172a',
+        color: colors.text,
     },
-    settingsHint: {fontSize: 12.5, color: '#64748b'},
-    chevron: {fontSize: 22, marginLeft: 9, color: '#94a3b8'},
+    settingsHint: {fontSize: 12.5, color: colors.muted},
+    chevron: {fontSize: 22, marginLeft: 9, color: colors.hint},
     logoutButton: {
         height: 38,
         marginTop: 14,
         borderRadius: 10,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderWidth: 1,
-        borderColor: '#fecaca',
+        borderColor: colors.dangerBorder,
         justifyContent: 'center',
         alignItems: 'center',
     },
     logoutButtonText: {
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#dc2626',
+        color: colors.danger,
     },
     footerTip: {
         marginTop: 10,
         fontSize: 11,
-        color: '#94a3b8',
+        color: colors.hint,
         textAlign: 'center',
     },
     modalMask: {
@@ -446,19 +448,19 @@ const styles = StyleSheet.create({
     modalCard: {
         width: '100%',
         maxWidth: 380,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 18,
         padding: 20,
     },
     modalTitle: {
         fontSize: 17,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
     },
     modalDesc: {
         marginTop: 8,
         fontSize: 13,
-        color: '#64748b',
+        color: colors.muted,
         lineHeight: 20,
     },
     modalActionRow: {
@@ -473,7 +475,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     modalCancel: {
-        backgroundColor: '#f1f5f9',
+        backgroundColor: colors.subtle,
         marginRight: 10,
     },
     modalConfirm: {
@@ -482,7 +484,7 @@ const styles = StyleSheet.create({
     modalCancelText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#475569',
+        color: colors.secondary,
     },
     modalConfirmText: {
         fontSize: 14,

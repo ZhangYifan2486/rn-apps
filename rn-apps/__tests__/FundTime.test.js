@@ -12,7 +12,8 @@ jest.mock('../app/api', () => {
     const empty = async () => [];
     return {propertyApi: {
         fundPage: async () => ({records: [{id: 7, name: '测试账户', status: 'ACTIVE', balance: 30}]}),
-        fundLogs: empty, categoryOptions: empty, assetTree: empty, assetLogs: empty,
+        categoryOptions: async () => [{id: 3, name: '餐饮'}, {id: 4, name: '自定义分类'}],
+        fundLogs: empty, assetTree: empty, assetLogs: empty,
         transactFund: jest.fn(),
     }};
 });
@@ -34,6 +35,14 @@ test.each([
     try {
         await press('记账');
         await press(label);
+        const selected = name => tree.root.findByProps({accessibilityLabel: name}).props.accessibilityState.checked;
+        expect(selected('不指定')).toBe(true);
+        await press('餐饮');
+        expect(selected('餐饮')).toBe(true);
+        await press('自定义分类');
+        expect(selected('餐饮')).toBe(false);
+        expect(selected('自定义分类')).toBe(true);
+        if (mode !== 'custom') await press('不指定');
         const amount = tree.root.findAllByType(TextInput).find(t => t.props.placeholder === '0.00');
         await act(async () => amount.props.onChangeText('12.34'));
         if (mode !== 'default') {
@@ -43,8 +52,11 @@ test.each([
             if (mode === 'reset') await press('恢复默认');
         }
         await press('保存记账');
-        expect(propertyApi.transactFund).toHaveBeenLastCalledWith(7, {action, amount: 12.34, occurredAt});
+        expect(propertyApi.transactFund).toHaveBeenLastCalledWith(7, {
+            action, amount: 12.34, occurredAt, ...(mode === 'custom' ? {categoryId: 4} : {}),
+        });
         await press('记账');
+        expect(selected('不指定')).toBe(true);
         expect(field('记账日期').props.value).toBe('');
         expect(field('记账时间').props.value).toBe('');
     } finally {

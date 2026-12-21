@@ -1,6 +1,7 @@
 /**
  * 系统通知页（独立 Stack 页面，不显示底部导航栏）
  */
+import {useThemeStyles} from '../../utils/ThemeContext';
 import React, {useCallback, useState} from 'react';
 import {
     ActivityIndicator,
@@ -39,6 +40,7 @@ const formatTime = (value) => {
 };
 
 export default function SystemNoticePage({navigation}) {
+    const {styles, colors} = useThemeStyles(createStyles);
     const insets = useSafeAreaInsets();
     const [messages, setMessages] = useState([]);
     const [unread, setUnread] = useState(0);
@@ -162,14 +164,14 @@ export default function SystemNoticePage({navigation}) {
                     <RefreshControl
                         refreshing={refreshing}
                         onRefresh={() => loadMessages(true)}
-                        tintColor="#4f6ef7"
-                        colors={['#4f6ef7']}
+                        tintColor={colors.accent}
+                        colors={[colors.accent]}
                     />
                 }
             >
                 {loading && !messages.length ? (
                     <View style={styles.centerBox}>
-                        <ActivityIndicator size="small" color="#4f6ef7" />
+                        <ActivityIndicator size="small" color={colors.accent} />
                         <Text style={styles.centerText}>正在读取通知…</Text>
                     </View>
                 ) : null}
@@ -213,10 +215,10 @@ export default function SystemNoticePage({navigation}) {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f4f6fb',
+        backgroundColor: colors.background,
     },
     header: {
         flexDirection: 'row',
@@ -224,7 +226,7 @@ const styles = StyleSheet.create({
         gap: 8,
         paddingHorizontal: 12,
         paddingBottom: 10,
-        backgroundColor: '#24292e',
+        backgroundColor: colors.header,
     },
     backButton: {
         paddingVertical: 4,
@@ -233,7 +235,7 @@ const styles = StyleSheet.create({
     backText: {
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#93c5fd',
+        color: colors.headerLink,
     },
     titleWrap: {
         flex: 1,
@@ -247,7 +249,7 @@ const styles = StyleSheet.create({
     subtitle: {
         marginTop: 2,
         fontSize: 11,
-        color: '#94a3b8',
+        color: colors.hint,
     },
     actionButton: {
         paddingVertical: 6,
@@ -256,16 +258,16 @@ const styles = StyleSheet.create({
     actionText: {
         fontSize: 12.5,
         fontWeight: '700',
-        color: '#93c5fd',
+        color: colors.headerLink,
     },
     disabledText: {
-        color: '#64748b',
+        color: colors.muted,
     },
     errorText: {
         marginHorizontal: 14,
         marginTop: 8,
         fontSize: 12,
-        color: '#b91c1c',
+        color: colors.danger,
     },
     list: {
         flex: 1,
@@ -288,26 +290,26 @@ const styles = StyleSheet.create({
     },
     centerText: {
         fontSize: 12.5,
-        color: '#64748b',
+        color: colors.muted,
         lineHeight: 19,
         textAlign: 'center',
     },
     emptyTitle: {
         fontSize: 15,
         fontWeight: '800',
-        color: '#0f172a',
+        color: colors.text,
     },
     noticeCard: {
         borderRadius: 14,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
-        backgroundColor: '#ffffff',
+        borderColor: colors.border,
+        backgroundColor: colors.card,
         paddingHorizontal: 13,
         paddingVertical: 11,
     },
     noticeCardUnread: {
-        borderColor: '#c7d2fe',
-        backgroundColor: '#fbfcff',
+        borderColor: colors.accentBorder,
+        backgroundColor: colors.field,
     },
     noticeTopRow: {
         flexDirection: 'row',
@@ -326,28 +328,28 @@ const styles = StyleSheet.create({
         width: 7,
         height: 7,
         borderRadius: 4,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
     },
     noticeTitle: {
         flex: 1,
         fontSize: 13.5,
         fontWeight: '800',
-        color: '#0f172a',
+        color: colors.text,
     },
     noticeTime: {
         fontSize: 10.5,
-        color: '#94a3b8',
+        color: colors.hint,
     },
     noticeContent: {
         marginTop: 7,
         fontSize: 13,
         lineHeight: 20,
-        color: '#334155',
+        color: colors.body,
     },
     noticeState: {
         marginTop: 8,
         fontSize: 10.5,
         fontWeight: '600',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
 });

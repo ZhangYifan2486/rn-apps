@@ -4,7 +4,8 @@ import {Platform, StatusBar, View} from "react-native";
 import NavigationService from './NavigationService';
 import {createStackNavigator} from "@react-navigation/stack";
 import {createBottomTabNavigator} from "@react-navigation/bottom-tabs";
-import {NavigationContainer} from "@react-navigation/native";
+import {useAppTheme} from '../utils/ThemeContext';
+import {DefaultTheme, DarkTheme, NavigationContainer} from "@react-navigation/native";
 import TabIcon from "../components/widget/TabIcon";
 import IosNativeMainTabs from "./IosNativeMainTabs";
 
@@ -27,6 +28,7 @@ const Tab = createBottomTabNavigator();
 
 // Tab 导航：事务 / 考勤 / 财账 / 聊天 / 我的
 function MainTabScreen() {
+    const {colors} = useAppTheme();
     // Android 15+ 强制沉浸式：底栏需自行叠加系统导航栏安全区，才能贴合屏幕底部
     const insets = useSafeAreaInsets();
     const bottomInset = insets.bottom || 0;
@@ -40,7 +42,7 @@ function MainTabScreen() {
         return <IosNativeMainTabs />;
     }
 
-    // Android：保持原有白底自定义底栏不变
+    // Android：使用自定义底栏
     return (
         <Tab.Navigator
             initialRouteName="TaskPage"
@@ -49,17 +51,19 @@ function MainTabScreen() {
                 headerShown: false,
                 sceneStyle: {
                     paddingTop: insets.top + 8,
-                    backgroundColor: '#f4f6fb',
+                    backgroundColor: colors.background,
                 },
                 tabBarStyle: {
                     height: 54 + barPaddingBottom,
-                    backgroundColor: '#ffffff',
-                    borderTopColor: '#e9ecf3',
+                    backgroundColor: colors.card,
+                    borderTopColor: colors.border,
                     borderTopWidth: 1,
                     paddingTop: 2,
                     paddingBottom: barPaddingBottom,
                     elevation: 0,
                 },
+                tabBarActiveTintColor: colors.accent,
+                tabBarInactiveTintColor: colors.hint,
                 tabBarShowLabel: false,
                 tabBarHideOnKeyboard: true,
             }}
@@ -162,6 +166,15 @@ const TAB_ROUTE_NAMES = [
 
 // 导航
 export default function AppNavigator() {
+    const {colors, isDark} = useAppTheme();
+    const navigationTheme = React.useMemo(() => {
+        const base = isDark ? DarkTheme : DefaultTheme;
+        return {
+            ...base,
+            colors: {...base.colors, primary: colors.accent, background: colors.background,
+                card: colors.card, text: colors.text, border: colors.border},
+        };
+    }, [colors, isDark]);
     const navigationRef = React.useRef(null);
     const [routeName, setRouteName] = React.useState('SplashPage');
 
@@ -177,7 +190,7 @@ export default function AppNavigator() {
         setRouteName(currentRouteName);
     };
 
-    const barStyle = TAB_ROUTE_NAMES.includes(routeName)
+    const barStyle = !isDark && TAB_ROUTE_NAMES.includes(routeName)
         ? 'dark-content'
         : 'light-content';
 
@@ -192,6 +205,7 @@ export default function AppNavigator() {
             />
             <View style={{flex: 1, width: '100%', height: '100%'}}>
                 <NavigationContainer
+                    theme={navigationTheme}
                     ref={navigationRef}
                     onReady={onReady}
                     onStateChange={onStateChange}

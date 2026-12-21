@@ -4,6 +4,7 @@
  *  - 考勤 / 加班 / 出差 / 请假 记录分页查询
  *  - 支持补卡、加班、出差、请假申请（职员提交自动归属本人）
  */
+import {useThemeStyles} from '../../utils/ThemeContext';
 import FormDrawer from '../common/FormDrawer';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
@@ -24,13 +25,6 @@ import DateTimeField from '../common/DateTimeField';
 import {employeeApi} from '../../api';
 
 
-const TYPE_CONFIG = {
-    checkin: {label: '考勤', icon: '⏱️', unit: '小时', color: '#4f6ef7', bg: '#eef2ff'},
-    overtime: {label: '加班', icon: '🌙', unit: '小时', color: '#d97706', bg: '#fff7ed'},
-    trip: {label: '出差', icon: '✈️', unit: '天', color: '#0891b2', bg: '#ecfeff'},
-    leave: {label: '请假', icon: '🏖️', unit: '天', color: '#7c3aed', bg: '#f5f3ff'},
-};
-
 const TYPE_TABS = ['checkin', 'overtime', 'trip', 'leave'];
 
 const APPLY_TYPES = [
@@ -41,12 +35,6 @@ const APPLY_TYPES = [
 ];
 
 const LEAVE_TYPES = ['事假', '病假', '年假', '调休', '婚假', '产假', '其他'];
-
-const STATUS_CONFIG = {
-    PENDING: {label: '待审批', color: '#d97706', bg: '#fff7ed'},
-    APPROVED: {label: '已通过', color: '#059669', bg: '#ecfdf5'},
-    REJECTED: {label: '已驳回', color: '#dc2626', bg: '#fef2f2'},
-};
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -182,6 +170,18 @@ const pickRecords = result => {
 };
 
 export default function AttendancePage() {
+    const {styles, colors} = useThemeStyles(createStyles);
+    const TYPE_CONFIG = {
+        checkin: {label: '考勤', icon: '⏱️', unit: '小时', color: colors.accent, bg: colors.tint},
+        overtime: {label: '加班', icon: '🌙', unit: '小时', color: colors.warning, bg: colors.warningBg},
+        trip: {label: '出差', icon: '✈️', unit: '天', color: colors.cyan, bg: colors.cyanBg},
+        leave: {label: '请假', icon: '🏖️', unit: '天', color: colors.purple, bg: colors.purpleBg},
+    };
+    const STATUS_CONFIG = {
+        PENDING: {label: '待审批', color: colors.warning, bg: colors.warningBg},
+        APPROVED: {label: '已通过', color: colors.success, bg: colors.successBg},
+        REJECTED: {label: '已驳回', color: colors.danger, bg: colors.dangerBg},
+    };
     const [records, setRecords] = useState({
         checkin: [],
         overtime: [],
@@ -558,19 +558,19 @@ export default function AttendancePage() {
                             <Text style={styles.overviewLabel}>考勤（条）</Text>
                         </View>
                         <View style={styles.overviewItem}>
-                            <Text style={[styles.overviewValue, {color: '#fbbf24'}]}>
+                            <Text style={styles.overviewValue}>
                                 {stats.overtimeHours}
                             </Text>
                             <Text style={styles.overviewLabel}>加班（小时）</Text>
                         </View>
                         <View style={styles.overviewItem}>
-                            <Text style={[styles.overviewValue, {color: '#67e8f9'}]}>
+                            <Text style={styles.overviewValue}>
                                 {stats.tripCount}
                             </Text>
                             <Text style={styles.overviewLabel}>出差（次）</Text>
                         </View>
                         <View style={styles.overviewItem}>
-                            <Text style={[styles.overviewValue, {color: '#e9d5ff'}]}>
+                            <Text style={styles.overviewValue}>
                                 {stats.leaveCount}
                             </Text>
                             <Text style={styles.overviewLabel}>请假（次）</Text>
@@ -634,7 +634,7 @@ export default function AttendancePage() {
             >
                 {loading ? (
                     <View style={styles.loadingBox}>
-                        <ActivityIndicator color="#4f6ef7" />
+                        <ActivityIndicator color={colors.accent} />
                         <Text style={styles.loadingText}>正在加载考勤数据…</Text>
                     </View>
                 ) : visibleRecords.length === 0 ? (
@@ -663,7 +663,7 @@ export default function AttendancePage() {
                 accessibilityLabel="打卡"
             >
                 {punching ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
+                    <ActivityIndicator size="small" color={colors.onPrimary} />
                 ) : (
                     <Text style={styles.punchButtonText}>打卡</Text>
                 )}
@@ -753,7 +753,7 @@ export default function AttendancePage() {
                                 setForm(prev => ({...prev, reason: value}))
                             }
                             placeholder="请填写补卡说明（可选）"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             multiline
                         />
                     </>
@@ -801,7 +801,7 @@ export default function AttendancePage() {
                                 setForm(prev => ({...prev, reason: value}))
                             }
                             placeholder="请填写加班事由（可选）"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             multiline
                         />
                     </>
@@ -817,7 +817,7 @@ export default function AttendancePage() {
                                 setForm(prev => ({...prev, destination: value}))
                             }
                             placeholder="请输入目的地"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                         />
                         <View style={styles.clockRow}>
                             <View style={styles.clockCol}>
@@ -851,7 +851,7 @@ export default function AttendancePage() {
                                 setForm(prev => ({...prev, reason: value}))
                             }
                             placeholder="请填写出差事由（可选）"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             multiline
                         />
                     </>
@@ -941,7 +941,7 @@ export default function AttendancePage() {
                                 setForm(prev => ({...prev, reason: value}))
                             }
                             placeholder="请填写请假事由（可选）"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                             multiline
                         />
                     </>
@@ -951,10 +951,10 @@ export default function AttendancePage() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f4f6fb',
+        backgroundColor: colors.background,
     },
     scroll: {
         flex: 1,
@@ -974,10 +974,10 @@ const styles = StyleSheet.create({
         width: 58,
         height: 58,
         borderRadius: 29,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 6},
         shadowOpacity: 0.35,
         shadowRadius: 10,
@@ -990,14 +990,14 @@ const styles = StyleSheet.create({
     punchButtonText: {
         fontSize: 14,
         fontWeight: '800',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     overviewCard: {
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.banner,
         borderRadius: 14,
         padding: 12,
         marginBottom: 10,
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 5},
         shadowOpacity: 0.22,
         shadowRadius: 10,
@@ -1006,7 +1006,7 @@ const styles = StyleSheet.create({
     overviewTitle: {
         fontSize: 11.5,
         fontWeight: '600',
-        color: 'rgba(255, 255, 255, 0.82)',
+        color: colors.bannerMuted,
         letterSpacing: 1,
     },
     overviewRow: {
@@ -1020,16 +1020,16 @@ const styles = StyleSheet.create({
     overviewValue: {
         fontSize: 17,
         fontWeight: '800',
-        color: '#ffffff',
+        color: colors.bannerText,
     },
     overviewLabel: {
         marginTop: 2,
         fontSize: 10,
-        color: 'rgba(255, 255, 255, 0.82)',
+        color: colors.bannerMuted,
     },
     typeTabs: {
         flexDirection: 'row',
-        backgroundColor: '#e8ecf7',
+        backgroundColor: colors.subtle,
         borderRadius: 10,
         padding: 3,
         marginBottom: 10,
@@ -1043,8 +1043,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     typeTabActive: {
-        backgroundColor: '#ffffff',
-        shadowColor: '#0f172a',
+        backgroundColor: colors.card,
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 2},
         shadowOpacity: 0.08,
         shadowRadius: 6,
@@ -1057,45 +1057,45 @@ const styles = StyleSheet.create({
     typeTabText: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#64748b',
+        color: colors.muted,
     },
     typeTabTextActive: {
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     noticeBox: {
         marginBottom: 8,
         paddingHorizontal: 10,
         paddingVertical: 6,
         borderRadius: 8,
-        backgroundColor: '#ecfdf5',
+        backgroundColor: colors.successBg,
         borderWidth: 1,
-        borderColor: '#a7f3d0',
+        borderColor: colors.successBorder,
     },
     noticeText: {
         fontSize: 12,
-        color: '#047857',
+        color: colors.success,
     },
     errorBox: {
         marginBottom: 8,
         paddingHorizontal: 10,
         paddingVertical: 6,
         borderRadius: 8,
-        backgroundColor: '#fef2f2',
+        backgroundColor: colors.dangerBg,
         borderWidth: 1,
-        borderColor: '#fecaca',
+        borderColor: colors.dangerBorder,
     },
     errorText: {
         fontSize: 12,
-        color: '#dc2626',
+        color: colors.danger,
     },
     applyButton: {
         height: 36,
         borderRadius: 10,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 10,
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 4},
         shadowOpacity: 0.22,
         shadowRadius: 8,
@@ -1104,30 +1104,30 @@ const styles = StyleSheet.create({
     applyButtonText: {
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     loadingBox: {
         paddingVertical: 30,
         alignItems: 'center',
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
     },
     loadingText: {
         marginTop: 8,
         fontSize: 12,
-        color: '#64748b',
+        color: colors.muted,
     },
     recordCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 12,
         padding: 9,
         marginBottom: 7,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
     },
     recordIconBox: {
         width: 34,
@@ -1153,7 +1153,7 @@ const styles = StyleSheet.create({
         marginRight: 8,
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
     },
     badge: {
         paddingHorizontal: 7,
@@ -1171,21 +1171,21 @@ const styles = StyleSheet.create({
     recordMeta: {
         marginTop: 3,
         fontSize: 11.5,
-        color: '#64748b',
+        color: colors.muted,
         lineHeight: 15,
     },
     recordDesc: {
         marginTop: 2,
         fontSize: 11.5,
-        color: '#475569',
+        color: colors.secondary,
     },
     emptyBox: {
         paddingVertical: 28,
         paddingHorizontal: 16,
         borderRadius: 12,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
         alignItems: 'center',
     },
     emptyIcon: {
@@ -1195,19 +1195,19 @@ const styles = StyleSheet.create({
         marginTop: 8,
         fontSize: 14,
         fontWeight: '700',
-        color: '#334155',
+        color: colors.body,
     },
     emptyDesc: {
         marginTop: 4,
         fontSize: 12,
-        color: '#94a3b8',
+        color: colors.hint,
         textAlign: 'center',
         lineHeight: 17,
     },
     footerTip: {
         marginTop: 6,
         fontSize: 11,
-        color: '#94a3b8',
+        color: colors.hint,
         textAlign: 'center',
     },
     fieldLabel: {
@@ -1215,7 +1215,7 @@ const styles = StyleSheet.create({
         marginBottom: 6,
         fontSize: 12.5,
         fontWeight: '600',
-        color: '#334155',
+        color: colors.body,
     },
     applyTypeRow: {
         flexDirection: 'row',
@@ -1225,23 +1225,23 @@ const styles = StyleSheet.create({
         height: 38,
         borderRadius: 10,
         borderWidth: 1.2,
-        borderColor: '#e2e8f0',
-        backgroundColor: '#f8fafc',
+        borderColor: colors.outline,
+        backgroundColor: colors.field,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 6,
     },
     applyTypeChipActive: {
-        borderColor: '#4f6ef7',
-        backgroundColor: '#eef2ff',
+        borderColor: colors.accent,
+        backgroundColor: colors.tint,
     },
     applyTypeChipText: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#475569',
+        color: colors.secondary,
     },
     applyTypeChipTextActive: {
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     clockRow: {
         flexDirection: 'row',
@@ -1262,34 +1262,34 @@ const styles = StyleSheet.create({
         height: 32,
         borderRadius: 9,
         borderWidth: 1.2,
-        borderColor: '#e2e8f0',
-        backgroundColor: '#f8fafc',
+        borderColor: colors.outline,
+        backgroundColor: colors.field,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 8,
         marginBottom: 8,
     },
     leaveTypeChipActive: {
-        borderColor: '#7c3aed',
-        backgroundColor: '#f5f3ff',
+        borderColor: colors.purple,
+        backgroundColor: colors.purpleBg,
     },
     leaveTypeChipText: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#475569',
+        color: colors.secondary,
     },
     leaveTypeChipTextActive: {
-        color: '#7c3aed',
+        color: colors.purple,
     },
     input: {
         height: 44,
         borderRadius: 10,
         borderWidth: 1.2,
-        borderColor: '#e2e8f0',
-        backgroundColor: '#f8fafc',
+        borderColor: colors.outline,
+        backgroundColor: colors.field,
         paddingHorizontal: 12,
         fontSize: 14,
-        color: '#0f172a',
+        color: colors.text,
     },
     inputMultiline: {
         height: 72,

@@ -34,8 +34,6 @@ export default class App extends Component<{}> {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        // Match the login screen so any unused space has no gray band.
-        backgroundColor: '#f4f6fb',
     },
     text: {
         fontSize: 20,

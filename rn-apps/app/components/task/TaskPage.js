@@ -4,6 +4,7 @@
  *  - 待办：对接 /api/todos，可新建、开始办理、完成、重新打开
  *  - 事务：对接当前项目 /api/projects/current 与项目事务列表，可新建、派生、更新状态
  */
+import {useThemeStyles} from '../../utils/ThemeContext';
 import FormDrawer from '../common/FormDrawer';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
@@ -21,19 +22,6 @@ import {
 import DateTimeField from '../common/DateTimeField';
 import {periods, periodRange, todayText, todoPayload} from './todoPeriod';
 import {projectApi, todoApi} from '../../api';
-
-const TODO_STATUS = {
-    CREATED: {label: '已创建', color: '#4f6ef7', bg: '#eef2ff'},
-    PROCESSING: {label: '办理中', color: '#d97706', bg: '#fff7ed'},
-    COMPLETED: {label: '已完结', color: '#059669', bg: '#ecfdf5'},
-};
-
-const TASK_STATUS = {
-    TODO: {label: '待处理', color: '#64748b', bg: '#f1f5f9'},
-    IN_PROGRESS: {label: '进行中', color: '#d97706', bg: '#fff7ed'},
-    COMPLETED: {label: '已完成', color: '#059669', bg: '#ecfdf5'},
-    CANCELLED: {label: '已取消', color: '#dc2626', bg: '#fef2f2'},
-};
 
 const todoActions = (status) => {
     if (status === 'CREATED') {
@@ -90,6 +78,18 @@ const RELATION_TYPES = [
 ];
 
 export default function TaskPage() {
+    const {styles, colors} = useThemeStyles(createStyles);
+    const TODO_STATUS = {
+        CREATED: {label: '已创建', color: colors.accent, bg: colors.tint},
+        PROCESSING: {label: '办理中', color: colors.warning, bg: colors.warningBg},
+        COMPLETED: {label: '已完结', color: colors.success, bg: colors.successBg},
+    };
+    const TASK_STATUS = {
+        TODO: {label: '待处理', color: colors.muted, bg: colors.subtle},
+        IN_PROGRESS: {label: '进行中', color: colors.warning, bg: colors.warningBg},
+        COMPLETED: {label: '已完成', color: colors.success, bg: colors.successBg},
+        CANCELLED: {label: '已取消', color: colors.danger, bg: colors.dangerBg},
+    };
     const [tab, setTab] = useState('todo');
     const [todos, setTodos] = useState([]);
     const [tasks, setTasks] = useState([]);
@@ -482,8 +482,8 @@ export default function TaskPage() {
     const detailMeta = detailTask
         ? TASK_STATUS[detailTask.status] || {
               label: detailTask.status || '未知',
-              color: '#64748b',
-              bg: '#f1f5f9',
+              color: colors.muted,
+              bg: colors.subtle,
           }
         : null;
     const detailActions = detailTask ? taskActions(detailTask.status) : [];
@@ -538,13 +538,13 @@ export default function TaskPage() {
                         <Text style={styles.overviewLabel}>待办总数</Text>
                     </View>
                     <View style={styles.overviewCard}>
-                        <Text style={[styles.overviewValue, {color: '#d97706'}]}>
+                        <Text style={[styles.overviewValue, {color: colors.warning}]}>
                             {processingCount}
                         </Text>
                         <Text style={styles.overviewLabel}>办理中</Text>
                     </View>
                     <View style={styles.overviewCard}>
-                        <Text style={[styles.overviewValue, {color: '#059669'}]}>
+                        <Text style={[styles.overviewValue, {color: colors.success}]}>
                             {doneCount}
                         </Text>
                         <Text style={styles.overviewLabel}>待办已完结</Text>
@@ -632,7 +632,7 @@ export default function TaskPage() {
             >
                 {loading ? (
                     <View style={styles.loadingBox}>
-                        <ActivityIndicator color="#4f6ef7" />
+                        <ActivityIndicator color={colors.accent} />
                         <Text style={styles.loadingText}>正在加载事务数据…</Text>
                     </View>
                 ) : tab === 'todo' ? (
@@ -650,8 +650,8 @@ export default function TaskPage() {
                                 const meta =
                                     TODO_STATUS[item.status] || {
                                         label: item.status || '未知',
-                                        color: '#64748b',
-                                        bg: '#f1f5f9',
+                                        color: colors.muted,
+                                        bg: colors.subtle,
                                     };
                                 const actions = todoActions(item.status);
                                 const busy = busyId === item.id;
@@ -714,7 +714,7 @@ export default function TaskPage() {
                                                         {busy ? (
                                                             <ActivityIndicator
                                                                 size="small"
-                                                                color={action.primary ? '#ffffff' : '#4f6ef7'}
+                                                                color={action.primary ? colors.onPrimary : colors.accent}
                                                             />
                                                         ) : (
                                                             <Text
@@ -752,8 +752,8 @@ export default function TaskPage() {
                                 const meta =
                                     TASK_STATUS[task.status] || {
                                         label: task.status || '未知',
-                                        color: '#64748b',
-                                        bg: '#f1f5f9',
+                                        color: colors.muted,
+                                        bg: colors.subtle,
                                     };
                                 const actions = taskActions(task.status);
                                 const busy = busyId === `task-${task.id}`;
@@ -844,7 +844,7 @@ export default function TaskPage() {
                                                     {busy ? (
                                                         <ActivityIndicator
                                                             size="small"
-                                                            color={action.primary ? '#ffffff' : '#4f6ef7'}
+                                                            color={action.primary ? colors.onPrimary : colors.accent}
                                                         />
                                                     ) : (
                                                         <Text
@@ -885,7 +885,7 @@ export default function TaskPage() {
                     value={form.title}
                     onChangeText={value => setField('title', value)}
                     placeholder="请输入待办标题"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor={colors.hint}
                     editable={!submitting}
                     maxLength={200}
                 />
@@ -896,7 +896,7 @@ export default function TaskPage() {
                     value={form.description}
                     onChangeText={value => setField('description', value)}
                     placeholder="补充事项说明（可选）"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor={colors.hint}
                     multiline
                     editable={!submitting}
                     maxLength={5000}
@@ -908,7 +908,7 @@ export default function TaskPage() {
                     value={form.category}
                     onChangeText={value => setField('category', value)}
                     placeholder="如：安全、生产（可选）"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor={colors.hint}
                     editable={!submitting}
                     maxLength={100}
                 />
@@ -1018,7 +1018,7 @@ export default function TaskPage() {
                         setTaskForm(prev => ({...prev, name: value}))
                     }
                     placeholder="请输入事务名称"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor={colors.hint}
                     editable={!taskSubmitting}
                     maxLength={200}
                 />
@@ -1031,7 +1031,7 @@ export default function TaskPage() {
                         setTaskForm(prev => ({...prev, description: value}))
                     }
                     placeholder="补充事务说明（可选）"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor={colors.hint}
                     multiline
                     editable={!taskSubmitting}
                     maxLength={500}
@@ -1086,7 +1086,7 @@ export default function TaskPage() {
                         <ScrollView showsVerticalScrollIndicator={false}>
                             {detailLoading ? (
                                 <View style={styles.detailLoadingRow}>
-                                    <ActivityIndicator size="small" color="#4f6ef7" />
+                                    <ActivityIndicator size="small" color={colors.accent} />
                                     <Text style={styles.detailLoadingText}>正在获取事务详情…</Text>
                                 </View>
                             ) : null}
@@ -1148,8 +1148,8 @@ export default function TaskPage() {
                                         detailChildren.map(child => {
                                             const childMeta = TASK_STATUS[child.status] || {
                                                 label: child.status || '未知',
-                                                color: '#64748b',
-                                                bg: '#f1f5f9',
+                                                color: colors.muted,
+                                                bg: colors.subtle,
                                             };
                                             return (
                                                 <View key={child.id} style={styles.childRow}>
@@ -1216,7 +1216,7 @@ export default function TaskPage() {
                                         {detailBusy ? (
                                             <ActivityIndicator
                                                 size="small"
-                                                color={action.primary ? '#ffffff' : '#4f6ef7'}
+                                                color={action.primary ? colors.onPrimary : colors.accent}
                                             />
                                         ) : (
                                             <Text
@@ -1247,10 +1247,10 @@ export default function TaskPage() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f4f6fb',
+        backgroundColor: colors.background,
     },
     scroll: {
         flex: 1,
@@ -1265,10 +1265,10 @@ const styles = StyleSheet.create({
     },
     overviewRow: {
         flexDirection: 'row',
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
         paddingVertical: 6,
         paddingHorizontal: 4,
         marginBottom: 8,
@@ -1284,17 +1284,17 @@ const styles = StyleSheet.create({
     overviewValue: {
         fontSize: 15,
         fontWeight: '800',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     overviewLabel: {
         marginTop: 0,
         marginLeft: 3,
         fontSize: 10,
-        color: '#64748b',
+        color: colors.muted,
     },
     segment: {
         flexDirection: 'row',
-        backgroundColor: '#e8ecf7',
+        backgroundColor: colors.subtle,
         borderRadius: 10,
         padding: 2,
         marginBottom: 8,
@@ -1307,8 +1307,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     segmentItemActive: {
-        backgroundColor: '#ffffff',
-        shadowColor: '#0f172a',
+        backgroundColor: colors.card,
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 2},
         shadowOpacity: 0.08,
         shadowRadius: 6,
@@ -1317,36 +1317,36 @@ const styles = StyleSheet.create({
     segmentText: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#64748b',
+        color: colors.muted,
     },
     segmentTextActive: {
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     noticeBox: {
         marginBottom: 6,
         paddingHorizontal: 9,
         paddingVertical: 5,
         borderRadius: 8,
-        backgroundColor: '#ecfdf5',
+        backgroundColor: colors.successBg,
         borderWidth: 1,
-        borderColor: '#a7f3d0',
+        borderColor: colors.successBorder,
     },
     noticeText: {
         fontSize: 11.5,
-        color: '#047857',
+        color: colors.success,
     },
     errorBox: {
         marginBottom: 6,
         paddingHorizontal: 9,
         paddingVertical: 5,
         borderRadius: 8,
-        backgroundColor: '#fef2f2',
+        backgroundColor: colors.dangerBg,
         borderWidth: 1,
-        borderColor: '#fecaca',
+        borderColor: colors.dangerBorder,
     },
     errorText: {
         fontSize: 11.5,
-        color: '#dc2626',
+        color: colors.danger,
     },
     loadingBox: {
         paddingVertical: 24,
@@ -1355,16 +1355,16 @@ const styles = StyleSheet.create({
     loadingText: {
         marginTop: 6,
         fontSize: 12,
-        color: '#64748b',
+        color: colors.muted,
     },
     addButton: {
         height: 32,
         borderRadius: 9,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 8,
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 3},
         shadowOpacity: 0.2,
         shadowRadius: 6,
@@ -1373,15 +1373,15 @@ const styles = StyleSheet.create({
     addButtonText: {
         fontSize: 12.5,
         fontWeight: '700',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     card: {
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 10,
         padding: 8,
         marginBottom: 6,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
     },
     cardHeader: {
         flexDirection: 'row',
@@ -1393,7 +1393,7 @@ const styles = StyleSheet.create({
         marginRight: 6,
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
         lineHeight: 18,
     },
     badge: {
@@ -1408,7 +1408,7 @@ const styles = StyleSheet.create({
     cardDesc: {
         marginTop: 3,
         fontSize: 11.5,
-        color: '#475569',
+        color: colors.secondary,
         lineHeight: 15,
     },
     metaRow: {
@@ -1419,18 +1419,18 @@ const styles = StyleSheet.create({
     periodTag: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#435ed2',
+        color: colors.accent,
         marginRight: 8,
     },
     periodButton: {height: 40},
-    periodPreview: {backgroundColor: '#eef2ff', padding: 12, borderRadius: 10},
+    periodPreview: {backgroundColor: colors.tint, padding: 12, borderRadius: 10},
     datePair: {flexDirection: 'row', gap: 10},
     dateField: {flex: 1},
     metaTag: {
         marginRight: 6,
         marginTop: 0,
         fontSize: 10.5,
-        color: '#64748b',
+        color: colors.muted,
     },
     actionRow: {
         flexDirection: 'row',
@@ -1443,14 +1443,14 @@ const styles = StyleSheet.create({
         paddingHorizontal: 8,
         borderRadius: 7,
         borderWidth: 1,
-        borderColor: '#4f6ef7',
-        backgroundColor: '#ffffff',
+        borderColor: colors.accent,
+        backgroundColor: colors.card,
         justifyContent: 'center',
         alignItems: 'center',
         marginLeft: 5,
     },
     actionButtonPrimary: {
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
     },
     actionButtonDisabled: {
         opacity: 0.6,
@@ -1458,17 +1458,17 @@ const styles = StyleSheet.create({
     actionText: {
         fontSize: 11.5,
         fontWeight: '600',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     actionTextPrimary: {
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     viewActionButton: {
         minWidth: 44,
-        borderColor: '#cbd5e1',
+        borderColor: colors.line,
     },
     viewActionText: {
-        color: '#475569',
+        color: colors.secondary,
     },
     actionLead: {
         flex: 1,
@@ -1480,18 +1480,18 @@ const styles = StyleSheet.create({
     expandInlineText: {
         fontSize: 11.5,
         fontWeight: '600',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     projectCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 10,
         paddingVertical: 7,
         paddingHorizontal: 9,
         marginBottom: 8,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
     },
     projectInfo: {
         flex: 1,
@@ -1500,37 +1500,37 @@ const styles = StyleSheet.create({
     projectName: {
         fontSize: 14,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
     },
     projectMeta: {
         marginTop: 2,
         fontSize: 10.5,
-        color: '#64748b',
+        color: colors.muted,
     },
     createTaskButton: {
         height: 28,
         paddingHorizontal: 10,
         borderRadius: 8,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
     },
     createTaskButtonMuted: {
-        backgroundColor: '#a5b4fc',
+        opacity: 0.6,
     },
     createTaskButtonText: {
         fontSize: 12,
         fontWeight: '700',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     emptyBox: {
         marginTop: 4,
         paddingVertical: 22,
         paddingHorizontal: 14,
         borderRadius: 10,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
+        borderColor: colors.border,
         alignItems: 'center',
     },
     emptyIcon: {
@@ -1540,19 +1540,19 @@ const styles = StyleSheet.create({
         marginTop: 6,
         fontSize: 13.5,
         fontWeight: '700',
-        color: '#334155',
+        color: colors.body,
     },
     emptyDesc: {
         marginTop: 3,
         fontSize: 11.5,
-        color: '#94a3b8',
+        color: colors.hint,
         textAlign: 'center',
         lineHeight: 16,
     },
     footerTip: {
         marginTop: 2,
         fontSize: 10.5,
-        color: '#94a3b8',
+        color: colors.hint,
         textAlign: 'center',
     },
     modalMask: {
@@ -1567,26 +1567,26 @@ const styles = StyleSheet.create({
         width: '100%',
         maxWidth: 420,
         maxHeight: '100%',
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         borderRadius: 18,
         padding: 20,
     },
     modalTitle: {
         fontSize: 17,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
     },
     modalSubtitle: {
         marginTop: 4,
         fontSize: 12,
-        color: '#64748b',
+        color: colors.muted,
     },
     fieldLabel: {
         marginTop: 14,
         marginBottom: 6,
         fontSize: 12.5,
         fontWeight: '600',
-        color: '#334155',
+        color: colors.body,
     },
     relationRow: {
         flexDirection: 'row',
@@ -1596,33 +1596,33 @@ const styles = StyleSheet.create({
         height: 38,
         borderRadius: 10,
         borderWidth: 1.2,
-        borderColor: '#e2e8f0',
-        backgroundColor: '#f8fafc',
+        borderColor: colors.outline,
+        backgroundColor: colors.field,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 8,
     },
     relationChipActive: {
-        borderColor: '#4f6ef7',
-        backgroundColor: '#eef2ff',
+        borderColor: colors.accent,
+        backgroundColor: colors.tint,
     },
     relationChipText: {
         fontSize: 12.5,
         fontWeight: '600',
-        color: '#475569',
+        color: colors.secondary,
     },
     relationChipTextActive: {
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     input: {
         height: 44,
         borderRadius: 10,
         borderWidth: 1.2,
-        borderColor: '#e2e8f0',
-        backgroundColor: '#f8fafc',
+        borderColor: colors.outline,
+        backgroundColor: colors.field,
         paddingHorizontal: 12,
         fontSize: 14,
-        color: '#0f172a',
+        color: colors.text,
     },
     inputMultiline: {
         height: 76,
@@ -1642,14 +1642,14 @@ const styles = StyleSheet.create({
     detailLoadingText: {
         marginLeft: 8,
         fontSize: 12.5,
-        color: '#64748b',
+        color: colors.muted,
     },
     detailSectionTitle: {
         marginTop: 16,
         marginBottom: 8,
         fontSize: 12.5,
         fontWeight: '700',
-        color: '#334155',
+        color: colors.body,
         letterSpacing: 0.5,
     },
     detailRow: {
@@ -1658,32 +1658,32 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         paddingVertical: 8,
         borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
+        borderBottomColor: colors.subtle,
     },
     detailLabel: {
         width: 72,
         fontSize: 13,
-        color: '#64748b',
+        color: colors.muted,
     },
     detailValue: {
         flex: 1,
         fontSize: 13,
         fontWeight: '600',
-        color: '#0f172a',
+        color: colors.text,
         textAlign: 'right',
         lineHeight: 19,
     },
     detailDesc: {
         padding: 12,
         borderRadius: 10,
-        backgroundColor: '#f8fafc',
+        backgroundColor: colors.field,
         fontSize: 13,
-        color: '#475569',
+        color: colors.secondary,
         lineHeight: 20,
     },
     detailEmpty: {
         fontSize: 12.5,
-        color: '#94a3b8',
+        color: colors.hint,
     },
     childRow: {
         flexDirection: 'row',
@@ -1691,25 +1691,25 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         paddingVertical: 9,
         borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
+        borderBottomColor: colors.subtle,
     },
     childName: {
         flex: 1,
         marginRight: 10,
         fontSize: 13,
-        color: '#334155',
+        color: colors.body,
     },
     detailCloseButton: {
         height: 44,
         marginTop: 20,
         borderRadius: 11,
-        backgroundColor: '#f1f5f9',
+        backgroundColor: colors.subtle,
         justifyContent: 'center',
         alignItems: 'center',
     },
     detailCloseText: {
         fontSize: 14,
         fontWeight: '700',
-        color: '#475569',
+        color: colors.secondary,
     },
 });

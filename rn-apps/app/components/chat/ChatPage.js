@@ -4,6 +4,7 @@
  * 右下角圆形加号：选择职员发起聊天，并跳转独立 Stack 会话页 ChatRoomPage。
  * 系统通知：跳转独立 Stack 页面 SystemNoticePage。
  */
+import {useThemeStyles} from '../../utils/ThemeContext';
 import React, {useCallback, useState} from 'react';
 import {
     ActivityIndicator,
@@ -48,6 +49,7 @@ const avatarText = (name) => {
 };
 
 export default function ChatPage({navigation}) {
+    const {styles, colors} = useThemeStyles(createStyles);
     // 会话列表
     const [conversations, setConversations] = useState([]);
     const [convLoading, setConvLoading] = useState(true);
@@ -238,14 +240,14 @@ export default function ChatPage({navigation}) {
                             loadConversations(true);
                             loadSystemSummary();
                         }}
-                        tintColor="#4f6ef7"
-                        colors={['#4f6ef7']}
+                        tintColor={colors.accent}
+                        colors={[colors.accent]}
                     />
                 }
             >
                 {convLoading && !conversations.length ? (
                     <View style={styles.centerBox}>
-                        <ActivityIndicator size="small" color="#4f6ef7" />
+                        <ActivityIndicator size="small" color={colors.accent} />
                         <Text style={styles.centerText}>正在读取会话…</Text>
                     </View>
                 ) : null}
@@ -341,7 +343,7 @@ export default function ChatPage({navigation}) {
                             value={contactKeyword}
                             onChangeText={setContactKeyword}
                             placeholder="搜索姓名 / 用户名 / 部门"
-                            placeholderTextColor="#94a3b8"
+                            placeholderTextColor={colors.hint}
                         />
                         {contactError ? (
                             <Text style={styles.errorText}>{contactError}</Text>
@@ -353,7 +355,7 @@ export default function ChatPage({navigation}) {
                         >
                             {contactLoading ? (
                                 <View style={styles.centerBox}>
-                                    <ActivityIndicator size="small" color="#4f6ef7" />
+                                    <ActivityIndicator size="small" color={colors.accent} />
                                     <Text style={styles.centerText}>正在读取联系人…</Text>
                                 </View>
                             ) : null}
@@ -397,16 +399,16 @@ export default function ChatPage({navigation}) {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = colors => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f4f6fb',
+        backgroundColor: colors.background,
     },
     errorText: {
         marginHorizontal: 14,
         marginTop: 8,
         fontSize: 12,
-        color: '#b91c1c',
+        color: colors.danger,
     },
     fixedNotice: {paddingHorizontal: 12, paddingTop: 10},
     list: {
@@ -426,14 +428,14 @@ const styles = StyleSheet.create({
     },
     centerText: {
         fontSize: 12.5,
-        color: '#64748b',
+        color: colors.muted,
         lineHeight: 19,
         textAlign: 'center',
     },
     emptyTitle: {
         fontSize: 15,
         fontWeight: '800',
-        color: '#0f172a',
+        color: colors.text,
     },
     conversationRow: {
         flexDirection: 'row',
@@ -441,8 +443,8 @@ const styles = StyleSheet.create({
         gap: 11,
         borderRadius: 14,
         borderWidth: 1,
-        borderColor: '#e9ecf3',
-        backgroundColor: '#ffffff',
+        borderColor: colors.border,
+        backgroundColor: colors.card,
         paddingHorizontal: 12,
         paddingVertical: 11,
     },
@@ -450,17 +452,17 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
         borderRadius: 15,
-        backgroundColor: '#eef2ff',
+        backgroundColor: colors.tint,
         alignItems: 'center',
         justifyContent: 'center',
     },
     systemAvatar: {
-        backgroundColor: '#e0f2fe',
+        backgroundColor: colors.cyanBg,
     },
     avatarText: {
         fontSize: 17,
         fontWeight: '800',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     conversationMain: {
         flex: 1,
@@ -477,16 +479,16 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 14,
         fontWeight: '800',
-        color: '#0f172a',
+        color: colors.text,
     },
     conversationDept: {
         fontSize: 11,
         fontWeight: '600',
-        color: '#94a3b8',
+        color: colors.hint,
     },
     conversationTime: {
         fontSize: 10.5,
-        color: '#94a3b8',
+        color: colors.hint,
         flexShrink: 0,
     },
     conversationBottomRow: {
@@ -498,7 +500,7 @@ const styles = StyleSheet.create({
     conversationPreview: {
         flex: 1,
         fontSize: 12,
-        color: '#64748b',
+        color: colors.muted,
     },
     unreadBadge: {
         minWidth: 18,
@@ -521,10 +523,10 @@ const styles = StyleSheet.create({
         width: 54,
         height: 54,
         borderRadius: 27,
-        backgroundColor: '#4f6ef7',
+        backgroundColor: colors.primary,
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: '#4f6ef7',
+        shadowColor: colors.shadow,
         shadowOffset: {width: 0, height: 6},
         shadowOpacity: 0.35,
         shadowRadius: 10,
@@ -535,7 +537,7 @@ const styles = StyleSheet.create({
         fontSize: 28,
         lineHeight: 30,
         fontWeight: '600',
-        color: '#ffffff',
+        color: colors.onPrimary,
     },
     modalMask: {
         flex: 1,
@@ -546,7 +548,7 @@ const styles = StyleSheet.create({
         maxHeight: '72%',
         borderTopLeftRadius: 20,
         borderTopRightRadius: 20,
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.card,
         paddingTop: 14,
         paddingBottom: 18,
     },
@@ -560,12 +562,12 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 16,
         fontWeight: '800',
-        color: '#0f172a',
+        color: colors.text,
     },
     modalClose: {
         fontSize: 13,
         fontWeight: '600',
-        color: '#64748b',
+        color: colors.muted,
     },
     searchInput: {
         marginHorizontal: 16,
@@ -573,11 +575,11 @@ const styles = StyleSheet.create({
         height: 38,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: '#dbe3f0',
-        backgroundColor: '#f8fafc',
+        borderColor: colors.outline,
+        backgroundColor: colors.field,
         paddingHorizontal: 12,
         fontSize: 13,
-        color: '#0f172a',
+        color: colors.text,
     },
     contactScroll: {
         flexGrow: 0,
@@ -603,21 +605,21 @@ const styles = StyleSheet.create({
     contactName: {
         fontSize: 14,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.text,
     },
     contactMeta: {
         fontSize: 11.5,
-        color: '#64748b',
+        color: colors.muted,
     },
     contactAction: {
         fontSize: 12.5,
         fontWeight: '700',
-        color: '#4f6ef7',
+        color: colors.accent,
     },
     contactEmpty: {
         paddingVertical: 22,
         fontSize: 12.5,
-        color: '#94a3b8',
+        color: colors.hint,
         textAlign: 'center',
     },
 });

@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from "../stores/auth"
+const auth = useAuthStore()
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   ElAlert,
@@ -585,7 +587,7 @@ onMounted(loadPage)
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="所属人">
+          <el-form-item v-if="auth.userType === 'ADMIN'" label="所属人">
             <el-select v-model="form.ownerStaffId" clearable filterable placeholder="选择职员">
               <el-option
                 v-for="staff in staffOptions"

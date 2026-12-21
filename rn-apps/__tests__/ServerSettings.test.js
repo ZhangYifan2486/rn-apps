@@ -1,5 +1,6 @@
 import React from 'react';
-import { ScrollView, Text, TextInput, TouchableOpacity } from 'react-native';
+import ThemeProvider, { palettes } from '../app/utils/ThemeContext';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
 import { act, create } from 'react-test-renderer';
 import SettingsPage from '../app/components/my/SettingsPage';
 import MyPage from '../app/components/my/MyPage';
@@ -215,7 +216,7 @@ test('我的页面可直接打开独立设置页，即使当前接口无法连�
       tree = create(<MyPage navigation={navigation} />);
     });
     const settings = tree.root.findByProps({
-      accessibilityLabel: '设置，接口地址',
+      accessibilityLabel: '设置，主题与接口地址',
     });
     await act(async () => settings.props.onPress());
     expect(navigation.navigate).toHaveBeenCalledWith('SettingsPage');
@@ -223,4 +224,35 @@ test('我的页面可直接打开独立设置页，即使当前接口无法连�
     me.mockRestore();
     await act(async () => tree.unmount());
   }
+});
+
+test('主题切换即时生效并独立保存，不重置表单或登录信息', async () => {
+  const navigation = {reset: jest.fn()};
+  storage.set('app_theme', 'unknown');
+  setToken('active');
+  let tree;
+  const open = () => act(async () => {
+    tree = create(<ThemeProvider><SettingsPage navigation={navigation} /></ThemeProvider>);
+  });
+  const choice = label => tree.root.findByProps({accessibilityLabel: label + '主题'});
+  const input = () => tree.root.findByType(TextInput);
+  await open();
+  expect(choice('蓝色').props.accessibilityState.checked).toBe(true);
+  const draft = 'https://test.example.org';
+  await act(async () => input().props.onChangeText(draft));
+  for (const [label, key] of [['黄色', 'yellow'], ['绿色', 'green'], ['黑色', 'black']]) {
+    await act(async () => choice(label).props.onPress());
+    expect(choice(label).props.accessibilityState.checked).toBe(true);
+    expect(StyleSheet.flatten(input().props.style).backgroundColor).toBe(palettes[key].field);
+    expect(input().props.value).toBe(draft);
+  }
+  expect(getToken()).toBe('active');
+  expect(getServerUrl()).toBe(DEFAULT_SERVER_URL);
+  expect(navigation.reset).not.toHaveBeenCalled();
+  await act(async () => tree.unmount());
+  await open();
+  expect(choice('黑色').props.accessibilityState.checked).toBe(true);
+  await act(async () => choice('蓝色').props.onPress());
+  expect(choice('蓝色').props.accessibilityState.checked).toBe(true);
+  await act(async () => tree.unmount());
 });
