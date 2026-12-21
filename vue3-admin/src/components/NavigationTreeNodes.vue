@@ -1,5 +1,6 @@
 <script setup>
 import { ElMenuItem, ElSubMenu } from 'element-plus'
+import { menuPath } from '../router/menuPaths.js'
 
 defineProps({
   nodes: {
@@ -7,11 +8,6 @@ defineProps({
     default: () => [],
   },
 })
-
-function routeTo(path) {
-  if (!path) return '/'
-  return path.startsWith('/') ? path : `/${path}`
-}
 </script>
 
 <template>
@@ -23,7 +19,7 @@ function routeTo(path) {
       </template>
       <NavigationTreeNodes :nodes="node.children" />
     </el-sub-menu>
-    <el-menu-item v-else :index="routeTo(node.path)">
+    <el-menu-item v-else :index="menuPath(node) || '/'">
       <span class="nav-icon">{{ node.icon || '·' }}</span>
       <span>{{ node.name }}</span>
     </el-menu-item>

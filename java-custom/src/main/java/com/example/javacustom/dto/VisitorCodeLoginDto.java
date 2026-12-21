@@ -16,10 +16,4 @@ public class VisitorCodeLoginDto {
     @Schema(description = "wx.login 返回的临时 code，必填", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "code 不能为空")
     private String code;
-
-    @Schema(description = "手机号授权 code（open-type=getPhoneNumber 的 e.detail.code，可选）")
-    private String phoneCode;
-
-    @Schema(description = "昵称/姓名（如通过微信授权获取，可选）")
-    private String name;
 }

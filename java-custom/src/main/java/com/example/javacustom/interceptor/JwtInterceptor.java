@@ -1,6 +1,7 @@
 package com.example.javacustom.interceptor;
 
 import com.example.javacustom.annotation.IgnoreToken;
+import com.example.javacustom.annotation.VisitorOnly;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.example.javacustom.entity.SysAdmin;
 import com.example.javacustom.entity.SysStaff;
@@ -32,6 +33,14 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class JwtInterceptor implements HandlerInterceptor {
 
     /** 请求属性 key：当前登录用户名 */
+    public static Long getVisitorId(HttpServletRequest request) {
+        Long visitorId = (Long) request.getAttribute("loginVisitorId");
+        if (visitorId == null) {
+            throw new BusinessException(ApiResponse.CODE_UNAUTHORIZED, "请先登录访客账号");
+        }
+        return visitorId;
+    }
+
     public static final String ATTR_USERNAME = "loginUsername";
 
     /** 请求属性 key：当前登录 token */
@@ -81,6 +90,22 @@ public class JwtInterceptor implements HandlerInterceptor {
         }
 
         // 3. 校验 Redis 中是否仍然存在（支持服务端主动失效）
+        boolean visitorOnly = handlerMethod.hasMethodAnnotation(VisitorOnly.class);
+        boolean visitor = "VISITOR".equals(claims.get(JwtUtil.CLAIM_USER_TYPE, String.class));
+        if (visitorOnly != visitor) {
+            throw new BusinessException(ApiResponse.CODE_FORBIDDEN, "当前身份无权访问此接口");
+        }
+        if (visitor) {
+            String id = tokenStore.getVisitorId(token);
+            if (id == null || !id.equals(claims.getSubject())) {
+                throw new BusinessException(ApiResponse.CODE_UNAUTHORIZED, "访客登录已失效，请重新登录");
+            }
+            request.setAttribute("loginVisitorId", Long.valueOf(id));
+            request.setAttribute(ATTR_USER_TYPE, "VISITOR");
+            request.setAttribute(ATTR_TOKEN, token);
+            return true;
+        }
+
         String username = tokenStore.getUsername(token);
         if (!StringUtils.hasText(username)) {
             throw new BusinessException(ApiResponse.CODE_UNAUTHORIZED, "登录状态已失效，请重新登录");

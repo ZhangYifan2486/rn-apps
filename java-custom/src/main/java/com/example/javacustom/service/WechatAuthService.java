@@ -64,7 +64,7 @@ public class WechatAuthService {
         try {
             body = restTemplate.getForObject(uri, String.class);
         } catch (RestClientException e) {
-            log.error("调用微信 code2session 接口失败", e);
+            log.error("调用微信 code2session 接口失败：{}", e.getClass().getSimpleName());
             throw new BusinessException(ApiResponse.CODE_ERROR, "微信服务暂不可用，请稍后重试");
         }
 
@@ -75,7 +75,7 @@ public class WechatAuthService {
         WechatSessionResponse session = JSON.parseObject(body, WechatSessionResponse.class);
         if (session == null || !StringUtils.hasText(session.getOpenid())) {
             String msg = session == null ? body : session.getErrmsg();
-            log.warn("code 换取 openid 失败: code={}, response={}", code, body);
+            log.warn("微信登录凭证无效");
             throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "微信登录失败：" + (msg == null ? "无效的 code" : msg));
         }
         return session;

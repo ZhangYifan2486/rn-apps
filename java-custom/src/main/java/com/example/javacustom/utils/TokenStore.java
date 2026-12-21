@@ -22,6 +22,20 @@ import java.util.Set;
 @Component
 @RequiredArgsConstructor
 public class TokenStore {
+    private static final String VISITOR_PREFIX = "java-custom:visitor:token:";
+
+    public void saveVisitor(String token, Long visitorId) {
+        stringRedisTemplate.opsForValue().set(VISITOR_PREFIX + token, visitorId.toString(), JwtUtil.VISITOR_TTL);
+    }
+
+    public String getVisitorId(String token) {
+        return stringRedisTemplate.opsForValue().get(VISITOR_PREFIX + token);
+    }
+
+    public void removeVisitor(String token) {
+        stringRedisTemplate.delete(VISITOR_PREFIX + token);
+    }
+
 
     /** Redis 中缓存登录 token 的 key 前缀 */
     public static final String TOKEN_KEY_PREFIX = "java-custom:login:token:";

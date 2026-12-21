@@ -128,3 +128,7 @@ springdoc:
     tags-sorter: alpha
     operations-sorter: alpha
   packages-to-scan: com.example.javacustom.controller
+
+# 高德地图 Web 服务。可在本机 application.yml 中用实际 Key 替换引号内的整个占位符。
+amap:
+  web-service-key: "${AMAP_WEB_SERVICE_KEY:}"

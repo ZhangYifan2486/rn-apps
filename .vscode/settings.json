@@ -4,10 +4,15 @@
     "java.configuration.maven.userSettings": "${workspaceFolder}/java-custom/settings.xml",
     "java.configuration.updateBuildConfiguration": "automatic",
     "java.import.gradle.enabled": false,
+    "java.import.gradle.wrapper.enabled": false,
     "java.import.exclusions": [
         "**/node_modules/**",
-        "**/rn-apps/android/**",
+        "**/rn-apps/**",
         "**/.metadata/**"
     ],
-    "gradle.autoDetect": "off"
+    "java.diagnostic.filter": [
+        "**/rn-apps/**"
+    ],
+    "gradle.autoDetect": "off",
+    "gradle.nestedProjects": false
 }

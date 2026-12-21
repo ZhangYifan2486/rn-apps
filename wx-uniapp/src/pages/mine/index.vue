@@ -4,19 +4,19 @@
     <view class="profile">
       <view class="profile-avatar">{{ avatarText }}</view>
       <view class="profile-main">
-        <view class="profile-phone">{{ isLogin ? maskPhone(phone) : '未登录' }}</view>
+        <view class="profile-phone">{{ isLogin ? (profile.name || '微信访客') : '未登录' }}</view>
         <view class="profile-desc">
-          {{ isLogin ? '访客用户 · 手机号已授权' : '授权手机号后可提交申请、查看记录' }}
+          {{ isLogin ? (profile.phone ? maskPhone(profile.phone) : '首次申请时填写姓名和手机号') : '登录后可提交申请、查看记录' }}
         </view>
       </view>
       <button
         v-if="!isLogin"
         class="auth-btn"
-        open-type="getPhoneNumber"
         :loading="logging"
-        @getphonenumber="onGetPhoneNumber"
+        :disabled="logging"
+        @click="login"
       >
-        手机号登录
+        微信一键登录
       </button>
     </view>
 
@@ -35,7 +35,7 @@
         <view class="menu-icon menu-icon--green">牌</view>
         <view class="menu-main">
           <view class="menu-title">我的车牌号</view>
-          <view class="text-tip">登记车牌，门岗车辆快速识别</view>
+          <view class="text-tip">查看审批通过的车牌</view>
         </view>
         <text class="menu-value">{{ carSummary }}</text>
         <text class="menu-arrow">›</text>
@@ -55,191 +55,30 @@
 
     <view class="footer-tip">厂区访客通行 · v{{ version }}</view>
 
-    <!-- 昵称确认弹层：手机号授权成功后询问是否使用微信昵称 -->
-    <view v-if="nicknameVisible" class="mask" @click="cancelNickname">
-      <view class="dialog" @click.stop>
-        <view class="dialog-title">使用微信昵称</view>
-        <input
-          class="dialog-input"
-          type="nickname"
-          :focus="nicknameFocus"
-          v-model="nicknameInput"
-          placeholder="点击键盘上方「使用微信昵称」"
-          placeholder-class="form-placeholder"
-          maxlength="20"
-          @blur="onNicknameBlur"
-        />
-        <view class="dialog-tip">微信不提供自动获取，需在键盘上方点一下「使用微信昵称」，也可手动输入</view>
-        <view class="dialog-actions">
-          <view class="dialog-btn" @click="cancelNickname">取消</view>
-          <view class="dialog-btn dialog-btn--primary" @click="confirmNickname">确定并登录</view>
-        </view>
-      </view>
-    </view>
   </view>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { wxPhoneLogin } from '@/api/user.js'
-import { storage } from '@/utils/storage.js'
 import { maskPhone } from '@/utils/validate.js'
-import { TOKEN_KEY, PROFILE_KEY, PHONE_KEY, OPENID_KEY, APP_VERSION } from '@/config/index.js'
+import { APP_VERSION as version } from '@/config/index.js'
+import { isLogin, profile, login, logging, signOut, refreshProfile } from '@/utils/visitorSession.js'
 
-const version = APP_VERSION
-const isLogin = ref(false)
-const phone = ref('')
-const logging = ref(false)
-const carList = ref([])
-// 昵称确认弹层：手机号授权成功后询问用户是否使用微信昵称
-const nicknameVisible = ref(false)
-const nicknameFocus = ref(false)
-const nicknameInput = ref('')
-// 暂存手机号授权结果，等昵称确认后一起提交
-let pendingLogin = null
-
-const avatarText = computed(() => (isLogin.value ? '访' : '未'))
-const carSummary = computed(() => {
-  if (!carList.value.length) return isLogin.value ? '未登记' : ''
-  const first = carList.value[0].carNumber || ''
-  return carList.value.length > 1 ? `${first} 等${carList.value.length}个` : first
-})
-
-function toast(title) {
-  uni.showToast({ title, icon: 'none' })
-}
-
-function syncLocalProfile() {
-  const token = storage.get(TOKEN_KEY, '')
-  const profile = storage.get(PROFILE_KEY, null)
-  isLogin.value = !!token
-  phone.value = (profile && profile.phone) || storage.get(PHONE_KEY, '')
-}
-
-// type="nickname" 的快捷填充在失焦时才回填，这里同步一次确保取值可靠
-function onNicknameBlur(e) {
-  nicknameInput.value = ((e && e.detail && e.detail.value) || '').trim()
-}
-
-// TODO 待接入：已登记车牌列表接口（原占位接口为杜撰，已移除）
-function loadCarList() {
-  carList.value = []
-}
-
-function getWxLoginCode() {
-  return new Promise((resolve, reject) => {
-    uni.login({
-      provider: 'weixin',
-      success: (res) => (res && res.code ? resolve(res.code) : reject(new Error('获取登录凭证失败'))),
-      fail: reject,
-    })
-  })
-}
-
-// 第一步：手机号授权成功后，弹出昵称确认弹层
-async function onGetPhoneNumber(e) {
-  const detail = e.detail || {}
-  if (!detail.code) {
-    // 用户点击了"拒绝"或当前环境不支持
-    toast('已取消授权，无法获取手机号')
-    return
-  }
-  if (logging.value) return
-
-  logging.value = true
-  try {
-    const code = await getWxLoginCode()
-    pendingLogin = { code, phoneCode: detail.code }
-    openNicknameDialog()
-  } catch (err) {
-    console.error('[mine] get login code failed', err)
-    toast('获取登录凭证失败')
-  } finally {
-    logging.value = false
-  }
-}
-
-// 弹层渲染完成后再聚焦，确保真机能拉起键盘并出现「使用微信昵称」入口
-function openNicknameDialog() {
-  nicknameInput.value = ''
-  nicknameFocus.value = false
-  nicknameVisible.value = true
-  setTimeout(() => {
-    nicknameFocus.value = true
-  }, 150)
-}
-
-function cancelNickname() {
-  nicknameVisible.value = false
-  nicknameFocus.value = false
-  pendingLogin = null
-  toast('已取消登录')
-}
-
-// 微信昵称在输入框失焦时才回填，延迟取值避免拿到空值
-function confirmNickname() {
-  setTimeout(submitLogin, 50)
-}
-
-// 第二步：昵称确认后，连同 code / phoneCode 一起提交
-async function submitLogin() {
-  if (!pendingLogin) return
-
-  const name = nicknameInput.value.trim()
-  if (!name) {
-    toast('请点击键盘上方「使用微信昵称」，或手动输入')
-    return
-  }
-
-  nicknameVisible.value = false
-  nicknameFocus.value = false
-  logging.value = true
-  try {
-    const res = await wxPhoneLogin({
-      code: pendingLogin.code,
-      phoneCode: pendingLogin.phoneCode,
-      name,
-    })
-    const data = res || {}
-
-    storage.set(TOKEN_KEY, data.token || '')
-    storage.set(PROFILE_KEY, { phone: data.phone || '', name })
-    if (data.phone) storage.set(PHONE_KEY, data.phone)
-    // 申请单需要 openid，登录响应返回时缓存一份
-    if (data.openid) storage.set(OPENID_KEY, data.openid)
-
-    syncLocalProfile()
-    loadCarList()
-    uni.showToast({ title: '登录成功', icon: 'success' })
-  } catch (err) {
-    console.error('[mine] login failed', err)
-  } finally {
-    logging.value = false
-    pendingLogin = null
-  }
-}
+const avatarText = computed(() => isLogin.value ? (profile.value.name || '访').slice(0, 1) : '未')
+const carSummary = computed(() => isLogin.value ? profile.value.car || '未登记' : '')
 
 function handleLogout() {
   uni.showModal({
-    title: '提示',
-    content: '确定要退出登录吗？',
-    success: (res) => {
-      if (!res.confirm) return
-      // 后端暂未提供退出接口，仅清理本地登录态
-      storage.remove(TOKEN_KEY)
-      storage.remove(PROFILE_KEY)
-      storage.remove(PHONE_KEY)
-      syncLocalProfile()
-      carList.value = []
-      uni.showToast({ title: '已退出登录', icon: 'none' })
-    },
+    title: '退出登录',
+    content: '确认退出当前访客账号？',
+    success: res => { if (res.confirm) signOut() }
   })
 }
 
 const requireLogin = () => {
   if (isLogin.value) return true
-  toast('请先授权手机号登录')
+  uni.showToast({ title: '请先微信登录', icon: 'none' })
   return false
 }
 
@@ -255,10 +94,7 @@ const goCar = () => {
 
 const goHelp = () => uni.navigateTo({ url: '/pages/help/help' })
 
-onShow(() => {
-  syncLocalProfile()
-  loadCarList()
-})
+onShow(refreshProfile)
 </script>
 
 <style lang="scss" scoped>
@@ -375,69 +211,6 @@ onShow(() => {
 .menu-arrow {
   color: #cbd5e0;
   font-size: 40rpx;
-}
-
-/* 昵称确认弹层 */
-.mask {
-  position: fixed;
-  left: 0;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-}
-
-.dialog {
-  width: 620rpx;
-  background-color: #ffffff;
-  border-radius: 20rpx;
-  padding: 40rpx 36rpx 24rpx;
-}
-
-.dialog-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  text-align: center;
-  margin-bottom: 32rpx;
-}
-
-.dialog-input {
-  height: 88rpx;
-  background-color: #f7fafc;
-  border-radius: 12rpx;
-  padding: 0 24rpx;
-  font-size: 30rpx;
-  text-align: center;
-}
-
-.dialog-tip {
-  font-size: 22rpx;
-  color: #a0aec0;
-  margin-top: 16rpx;
-  text-align: center;
-  line-height: 1.7;
-}
-
-.dialog-actions {
-  display: flex;
-  margin-top: 36rpx;
-}
-
-.dialog-btn {
-  flex: 1;
-  text-align: center;
-  font-size: 30rpx;
-  color: #718096;
-  padding: 24rpx 0;
-}
-
-.dialog-btn--primary {
-  color: #2b6cb0;
-  font-weight: 600;
 }
 
 .logout-btn {

@@ -1,18 +1,8 @@
 <script setup>
-import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
+import { onLaunch } from '@dcloudio/uni-app'
+import { refreshProfile } from '@/utils/visitorSession.js'
 
-onLaunch(() => {
-  // 小程序启动：可在此做登录态校验、版本更新提示等
-  console.log('[App] Launch')
-})
-
-onShow(() => {
-  console.log('[App] Show')
-})
-
-onHide(() => {
-  console.log('[App] Hide')
-})
+onLaunch(refreshProfile)
 </script>
 
 <style lang="scss">

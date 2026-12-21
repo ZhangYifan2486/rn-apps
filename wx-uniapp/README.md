@@ -67,7 +67,7 @@ src/
 ├── api/                 # 接口层：按业务模块拆分，页面只调用这里
 │   ├── index.js         # 统一出口
 │   ├── visitor.js       # 访客申请相关接口（对接 Java 后端）
-│   ├── user.js          # 微信手机号授权登录、访客信息
+│   ├── user.js          # 微信一键登录、访客信息
 │   ├── car.js           # 访客车牌登记
 │   └── common.js        # 员工/部门/帮助等公共接口
 ├── components/          # 公共组件（easycom 自动引入）
@@ -78,7 +78,7 @@ src/
 │   ├── apply/index.vue  # 来访申请表单（tabBar「申请」）
 │   ├── apply/list.vue   # 申请记录列表
 │   ├── apply/detail.vue # 申请详情
-│   ├── mine/index.vue   # 我的（tabBar「我的」，含手机号授权登录）
+│   ├── mine/index.vue   # 我的（tabBar「我的」，含一键登录）
 │   ├── mine/car.vue     # 我的车牌号
 │   └── help/help.vue    # 帮助说明
 ├── utils/
@@ -107,38 +107,29 @@ src/
 | tab | 页面 | 说明 |
 | --- | --- | --- |
 | 申请 | `pages/apply/index` | 来访申请表单，提交后进入申请记录 |
-| 我的 | `pages/mine/index` | 手机号授权登录、申请记录、车牌号、帮助说明 |
+| 我的 | `pages/mine/index` | 一键登录、申请记录、车牌号、帮助说明 |
 
 二级页面（顶部返回）：申请记录列表、申请详情、我的车牌号、帮助说明。
 
-## 访客登录（微信手机号授权）
+## 访客登录
 
-- 入口：`pages/mine/index.vue` 的 `<button open-type="getPhoneNumber">`。
-- 前端流程：`uni.login()` 拿 `code` → 按钮回调拿 `phoneCode` → 一起提交 `/auth/wx/phone-login`。
-- 后端流程：用 `code` 换 `openid`，用 `phoneCode` + `access_token` 调微信
-  `wxa/business/getuserphonenumber`，拿到手机号后签发自身 token 返回。
-- 前端把 `token` 写入本地缓存（`visitor_token`），后续请求由 `src/utils/request.js` 自动带 `Authorization`。
-- 「申请记录」「我的车牌号」均要求已登录，未登录会引导到「我的」页。
+在「申请」或「我的」点击微信一键登录。小程序通过 `uni.login` 获取临时 code，Java 服务向微信换取 OpenID 并查找或创建访客。两端 AppID 需一致，AppSecret 只配置在 Java 服务端。
 
-> 前置条件：获取手机号接口需要**已通过微信认证的企业/组织主体小程序**，个人主体不可用。
-> 后端需要正确的 `AppID` / `AppSecret`；本地调试可用测试号，但测试号同样无法获取手机号。
+访客令牌有效期为 30 天，保存在独立的 Redis 命名空间。小程序启动时通过 `/visitor/me` 恢复资料。退出时服务端撤销当前令牌。申请归属由服务端根据令牌确定。
 
-## 待后端确认的接口契约
+首次申请时手动填写真实姓名、手机号和其他必填信息。手机号仅作为联系方式，未经微信或短信验证。提交成功后记住姓名和手机号，供下次申请使用。对接人需输入完整姓名查找，重名时选择部门。
+
+## 接口
+
+以下路径相对于 `VITE_API_BASE_URL`（含 `/api`），除微信登录外均需访客令牌。
 
 | 接口 | 方法 | 路径 | 说明 |
 | --- | --- | --- | --- |
-| 手机号授权登录 | POST | `/auth/wx/phone-login` | `{ code, phoneCode }` → `{ token, phone, nickname }` |
-| 访客信息 | GET | `/auth/profile` | 按 token 返回当前访客 |
-| 退出登录 | POST | `/auth/logout` | 可选实现 |
-| 提交来访申请 | POST | `/visitor/apply` | 入参见 `src/api/visitor.js` |
-| 我的申请列表 | GET | `/visitor/apply/my` | `phone, status, pageNum, pageSize` |
-| 申请详情 | GET | `/visitor/apply/{id}` | |
-| 撤销申请 | POST | `/visitor/apply/{id}/cancel` | 可选实现 |
-| 车牌列表 | GET | `/visitor/car/list` | 返回 `[{ id, carNumber }]` |
-| 新增车牌 | POST | `/visitor/car` | `{ carNumber }`，前端限制最多 3 个 |
-| 删除车牌 | DELETE | `/visitor/car/{id}` | |
-| 员工列表 | GET | `/staff/list` | 申请表对接人下拉 |
-| 帮助内容 | GET | `/notice/visitor-help` | 读取失败使用本地文案兜底 |
-
-> 路径前缀由 `VITE_API_BASE_URL` 决定，如 `http://localhost:8080/api`。
-> 实际字段名请与 Java 后端联调后同步调整 `src/api` 与页面字段。
+| 微信登录 | POST | `/visitor/wx-login-code` | 仅传 code |
+| 访客资料 | GET | `/visitor/me` | 姓名、手机号、车牌 |
+| 退出 | POST | `/visitor/logout` | 撤销本次登录 |
+| 查找对接人 | GET | `/visit-form/contacts` | name 精确匹配 |
+| 提交申请 | POST | `/visit-form` | visitEmployer 为员工 ID |
+| 我的申请 | GET | `/visit-form/my` | current、size、status |
+| 申请详情 | GET | `/visit-form/my/{id}` | 仅本人可见 |
+| 删除车牌 | DELETE | `/visitor/car` | 车牌由审批通过的申请更新 |

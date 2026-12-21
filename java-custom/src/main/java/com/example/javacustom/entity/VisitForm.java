@@ -16,6 +16,9 @@ import java.time.LocalDateTime;
 @Data
 @TableName("visit_form")
 public class VisitForm {
+    @TableField(exist = false)
+    private String staffName;
+
 
     /**
      * 主键 ID，数据库自增。

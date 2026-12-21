@@ -47,6 +47,8 @@ public interface EmployeeManagementService {
     IPage<AttendanceRecord> attendancePage(String username, String userType, long current, long size,
                                            Long staffId, LocalDate startDate, LocalDate endDate);
 
+    String attendanceAddress(String username, String userType, Long id, String punch);
+
     /**
      * 新增考勤记录（补录/补卡）：管理员补录直接生效（APPROVED），职员补录进入待审批（PENDING）。
      *

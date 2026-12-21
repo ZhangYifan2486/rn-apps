@@ -14,8 +14,8 @@
       <view class="card">
         <view class="card-title">访客信息</view>
         <view class="info-row">
-          <text class="info-label">姓名</text>
-          <text class="info-value">{{ detail.visitorName || '-' }}</text>
+          <text class="info-label">来访地点</text>
+          <text class="info-value">{{ detail.workLocation || '-' }}</text>
         </view>
         <view class="info-row">
           <text class="info-label">手机号</text>
@@ -60,26 +60,6 @@
         </view>
       </view>
 
-      <!-- 审批信息 -->
-      <view class="card">
-        <view class="card-title">审批信息</view>
-        <view class="info-row">
-          <text class="info-label">审批人</text>
-          <text class="info-value">{{ detail.approverName || '-' }}</text>
-        </view>
-        <view class="info-row">
-          <text class="info-label">审批时间</text>
-          <text class="info-value">{{ formatDateTime(detail.approveTime) }}</text>
-        </view>
-        <view class="info-block">
-          <text class="info-label">审批意见</text>
-          <view class="info-matter">{{ detail.remark || '无' }}</view>
-        </view>
-      </view>
-
-      <button v-if="detail.status === APPLY_STATUS.PENDING" class="btn-plain" @click="handleCancel">
-        撤销申请
-      </button>
     </block>
 
     <view v-else class="empty">
@@ -90,6 +70,7 @@
 </template>
 
 <script setup>
+import { myApplication, toApplication } from '@/api/visitor.js'
 import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import viStatusTag from '@/components/vi-status-tag/vi-status-tag.vue'
@@ -125,15 +106,14 @@ const statusDesc = computed(() => {
   }
 })
 
-// TODO 待接入：申请详情接口（原占位接口为杜撰，已移除）
-function loadDetail() {
-  detail.value = null
-  loading.value = false
-}
-
-// TODO 待接入：撤销申请接口（原占位接口为杜撰，已移除）
-function handleCancel() {
-  uni.showToast({ title: '撤销接口待接入', icon: 'none' })
+async function loadDetail() {
+  try {
+    detail.value = toApplication(await myApplication(applyId.value))
+  } catch {
+    detail.value = null
+  } finally {
+    loading.value = false
+  }
 }
 
 const goList = () => {

@@ -25,6 +25,7 @@ import com.example.javacustom.mapper.LeaveRecordMapper;
 import com.example.javacustom.mapper.OvertimeRecordMapper;
 import com.example.javacustom.mapper.ReimbursementRecordMapper;
 import com.example.javacustom.mapper.SysStaffMapper;
+import com.example.javacustom.service.AmapAddressService;
 import com.example.javacustom.service.EmployeeManagementService;
 import com.example.javacustom.service.SysDictService;
 import com.example.javacustom.support.ApiResponse;
@@ -71,6 +72,7 @@ public class EmployeeManagementServiceImpl implements EmployeeManagementService 
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final AttendanceRecordMapper attendanceMapper;
+    private final AmapAddressService amapAddressService;
     private final LeaveRecordMapper leaveMapper;
     private final OvertimeRecordMapper overtimeMapper;
     private final BusinessTripMapper tripMapper;
@@ -97,6 +99,20 @@ public class EmployeeManagementServiceImpl implements EmployeeManagementService 
         IPage<AttendanceRecord> page = attendanceMapper.selectPage(new Page<>(current, size), wrapper);
         fillStaffNames(page.getRecords(), AttendanceRecord::getStaffId, AttendanceRecord::setStaffName);
         return page;
+    }
+
+    @Override
+    public String attendanceAddress(String username, String userType, Long id, String punch) {
+        AttendanceRecord record = requireAttendance(id);
+        List<Long> visible = resolveVisibleStaffIds(username, userType, null);
+        if (visible != null && !visible.contains(record.getStaffId())) {
+            throw new BusinessException(ApiResponse.CODE_FORBIDDEN, "无权查看该打卡位置");
+        }
+        return switch (punch) {
+            case "checkIn" -> amapAddressService.lookup(record.getCheckInLongitude(), record.getCheckInLatitude());
+            case "checkOut" -> amapAddressService.lookup(record.getCheckOutLongitude(), record.getCheckOutLatitude());
+            default -> throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "打卡类型无效");
+        };
     }
 
     @Override

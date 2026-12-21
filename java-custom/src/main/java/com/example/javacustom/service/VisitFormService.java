@@ -14,10 +14,10 @@ public interface VisitFormService {
     /**
      * 访客填写并提交申请单。
      *
-     * @param dto 申请单内容（含 openid）
+     * @param dto 申请单内容
      * @return 创建后的申请单
      */
-    VisitForm create(VisitFormCreateDto dto);
+    VisitForm create(Long visitorId, VisitFormCreateDto dto);
 
     /**
      * 访客修改自己的申请单（仅限待审批状态）。
@@ -26,7 +26,7 @@ public interface VisitFormService {
      * @param dto 修改内容
      * @return 更新后的申请单
      */
-    VisitForm update(Long id, VisitFormUpdateDto dto);
+    VisitForm update(Long visitorId, Long id, VisitFormUpdateDto dto);
 
     /**
      * 员工/管理员审批申请单。
@@ -52,15 +52,13 @@ public interface VisitFormService {
      */
     IPage<VisitForm> queryPage(long current, long size, String status, Long visitorId, String visitEmployer);
 
-    /**
-     * 查询当前访客的申请单列表。
-     *
-     * @param current 页码
-     * @param size    每页条数
-     * @param openid  访客 openid
-     * @return 分页结果
-     */
-    IPage<VisitForm> myList(long current, long size, String openid);
+    record Contact(String id, String name, String dept) {}
+
+    java.util.List<Contact> contacts(String name);
+
+    IPage<VisitForm> myList(long current, long size, Long visitorId, String status);
+
+    VisitForm myDetail(Long visitorId, Long id);
 
     /**
      * 根据 ID 查询申请单。

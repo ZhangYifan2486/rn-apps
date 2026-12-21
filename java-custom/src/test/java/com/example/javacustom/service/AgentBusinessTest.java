@@ -40,7 +40,7 @@ class AgentBusinessTest {
         catalog = new AgentBusinessCatalog(mock(PropertyController.class), mock(NfcDeviceController.class),
                 mock(ProjectTaskController.class), mock(TodoController.class), mock(DatacenterController.class),
                 mock(EmployeeManagementController.class), new InventoryController(inventory),
-                mock(ProductController.class), new VisitorController(visitors));
+                mock(ProductController.class), new VisitorController(visitors, null, null));
         business = new AgentBusinessService(catalog, Validation.buildDefaultValidatorFactory().getValidator(),
                 visitors, mock(TodoService.class), mock(PropertyFundService.class));
         AgentConfigService config = mock(AgentConfigService.class);

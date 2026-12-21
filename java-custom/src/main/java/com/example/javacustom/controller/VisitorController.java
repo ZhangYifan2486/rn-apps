@@ -2,6 +2,11 @@ package com.example.javacustom.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.example.javacustom.annotation.IgnoreToken;
+import com.example.javacustom.annotation.VisitorOnly;
+import com.example.javacustom.interceptor.JwtInterceptor;
+import com.example.javacustom.utils.JwtUtil;
+import com.example.javacustom.utils.TokenStore;
+import jakarta.servlet.http.HttpServletRequest;
 import com.example.javacustom.dto.VisitorCodeLoginDto;
 import com.example.javacustom.dto.VisitorDto;
 import com.example.javacustom.dto.VisitorWxLoginDto;
@@ -32,6 +37,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class VisitorController {
 
     private final VisitorService visitorService;
+    private final JwtUtil jwtUtil;
+    private final TokenStore tokenStore;
+
+    public record Session(String token, String name, String phone, String car) {}
 
     /**
      * 分页查询访客（后台管理）。
@@ -56,10 +65,9 @@ public class VisitorController {
     }
 
     /**
-     * 根据 openid 查询访客（小程序使用）。
+     * 后台根据 openid 查询访客。
      */
-    @Operation(summary = "根据 openid 查询访客", description = "小程序端使用，无需系统 token")
-    @IgnoreToken
+    @Operation(summary = "根据 openid 查询访客")
     @GetMapping("/openid/{openid}")
     public ApiResponse<Visitor> getByOpenid(@PathVariable String openid) {
         return ApiResponse.success(visitorService.findByOpenid(openid));
@@ -70,29 +78,39 @@ public class VisitorController {
      */
     @Operation(summary = "微信小程序登录（直传 openid）",
             description = "直接使用 openid 创建或更新访客，仅供内部联调使用；正式环境请使用 /wx-login-code")
-    @IgnoreToken
     @PostMapping("/wx-login")
     public ApiResponse<Visitor> wxLogin(@RequestBody @Valid VisitorWxLoginDto dto) {
         return ApiResponse.success("登录成功", visitorService.wxLogin(dto));
     }
 
     /**
-     * 微信小程序 code 登录：后端用 code 换取真实 openid，用 phoneCode 换取真实手机号（推荐）。
+     * 微信小程序 code 登录：后端用 code 换取真实 openid。
      */
-    @Operation(summary = "微信小程序 code 登录",
-            description = "前端 wx.login 获取 code、getPhoneNumber 获取 phoneCode 后调用，"
-                    + "后端向微信换取真实 openid 与手机号并自动创建/更新访客")
+    @Operation(summary = "微信登录，首次按 OpenID 建档")
     @IgnoreToken
     @PostMapping("/wx-login-code")
-    public ApiResponse<Visitor> wxLoginByCode(@RequestBody @Valid VisitorCodeLoginDto dto) {
-        return ApiResponse.success("登录成功", visitorService.wxLoginByCode(dto));
+    public ApiResponse<Session> wxLoginByCode(@RequestBody @Valid VisitorCodeLoginDto dto) {
+        Visitor visitor = visitorService.wxLoginByCode(dto);
+        String token = jwtUtil.generateVisitorToken(visitor.getId());
+        tokenStore.saveVisitor(token, visitor.getId());
+        return ApiResponse.success("登录成功", new Session(token, visitor.getName(), visitor.getPhone(), visitor.getCar()));
     }
 
-    /**
-     * 小程序端完善访客信息（根据 openid）。
-     */
-    @Operation(summary = "完善访客信息", description = "小程序端根据 openid 完善访客资料，非空字段才会更新")
-    @IgnoreToken
+    @VisitorOnly
+    @GetMapping("/me")
+    public ApiResponse<Session> me(HttpServletRequest request) {
+        Visitor visitor = visitorService.findById(JwtInterceptor.getVisitorId(request));
+        return ApiResponse.success(new Session(null, visitor.getName(), visitor.getPhone(), visitor.getCar()));
+    }
+
+    @VisitorOnly
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(HttpServletRequest request) {
+        tokenStore.removeVisitor(JwtInterceptor.getLoginToken(request));
+        return ApiResponse.success("已退出登录", null);
+    }
+
+    @Operation(summary = "后台完善访客信息")
     @PostMapping("/complete")
     public ApiResponse<Visitor> completeInfo(@RequestBody @Valid VisitorDto dto) {
         return ApiResponse.success("保存成功", visitorService.completeInfo(dto));
@@ -122,15 +140,13 @@ public class VisitorController {
      */
     @Operation(summary = "删除我的车牌号",
             description = "访客车牌由审批通过的访客单自动覆盖写入，不能修改，但可以删除")
-    @IgnoreToken
+    @VisitorOnly
     @DeleteMapping("/car")
-    public ApiResponse<Visitor> clearMyCar(@RequestParam String openid) {
-        return ApiResponse.success("车牌号已删除", visitorService.clearMyCar(openid));
+    public ApiResponse<Void> clearMyCar(HttpServletRequest request) {
+        visitorService.clearCar(JwtInterceptor.getVisitorId(request));
+        return ApiResponse.success("车牌号已删除", null);
     }
 
-    /**
-     * 后台删除指定访客的车牌号。
-     */
     @Operation(summary = "删除访客车牌号", description = "后台管理使用：清除指定访客当前生效的车牌号")
     @DeleteMapping("/{id}/car")
     public ApiResponse<Visitor> clearCar(@PathVariable Long id) {

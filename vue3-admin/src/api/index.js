@@ -122,6 +122,7 @@ export const dictApi = {
 }
 
 export const employeeApi = {
+  attendanceAddress: (id, punch, signal) => http.get(`/api/employee/attendance/${id}/address`, { params: { punch }, signal }),
   attendancePage: (params) => http.get('/api/employee/attendance/page', { params }),
   createAttendance: (payload) => http.post('/api/employee/attendance', payload),
   updateAttendance: (id, payload) => http.put(`/api/employee/attendance/${id}`, payload),

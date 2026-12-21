@@ -68,6 +68,8 @@ export function validateModel(model, rules) {
  */
 export function formatDateTime(value) {
   if (isEmpty(value)) return '-'
+  const local = String(value).match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/)
+  if (local) return local[1] + ' ' + local[2]
   const date = new Date(String(value).replace(/-/g, '/'))
   if (Number.isNaN(date.getTime())) return String(value)
   const pad = (n) => String(n).padStart(2, '0')

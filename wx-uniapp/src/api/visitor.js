@@ -1,25 +1,23 @@
-/**
- * 访客申请相关接口（对接 Java 后端）
- */
-import { post } from '@/utils/request.js'
+import { get, post } from '@/utils/request.js'
+import { PAGE_SIZE } from '@/config/index.js'
 
-/**
- * 提交访客申请单
- * 完整路径：/api/visit-form
- * @param {object} data
- * @param {string} data.openid        访客 openid
- * @param {string} data.phone         访客手机号
- * @param {string} data.idNumber      身份证号
- * @param {string} data.doWhat        来访事务
- * @param {string} data.startTime     开始时间（ISO 8601）
- * @param {string} data.endTime       结束时间（ISO 8601）
- * @param {string} data.fromCompany   来访单位
- * @param {string} data.haveComputer  是否携带电脑
- * @param {string} data.car           车牌号
- * @param {string} data.workLocation  来访地点
- * @param {string} data.visitEmployer 受访人
- * @returns {Promise<*>}
- */
-export function submitVisitForm(data) {
-  return post('/api/visit-form', data, { loading: true, loadingText: '提交中...' })
+export const submitVisitForm = data =>
+  post('/visit-form', data, { loading: true, loadingText: '提交中...' })
+
+export const findContacts = name => get('/visit-form/contacts', { name })
+
+const statuses = ['待审批', '已通过', '已拒绝']
+
+export async function myApplications(current, status) {
+  return get('/visit-form/my', { current, size: PAGE_SIZE, status: statuses[status] || '' })
+}
+
+export const myApplication = id => get('/visit-form/my/' + encodeURIComponent(id))
+
+export function toApplication(data) {
+  return {
+    ...data, status: statuses.indexOf(data.status), company: data.fromCompany,
+    matter: data.doWhat, carNumber: data.car, hasComputer: data.haveComputer,
+    idCard: data.idNumber
+  }
 }

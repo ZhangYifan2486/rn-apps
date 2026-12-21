@@ -23,6 +23,18 @@ import java.util.Date;
  */
 @Component
 public class JwtUtil {
+    public static final java.time.Duration VISITOR_TTL = java.time.Duration.ofDays(30);
+
+    public String generateVisitorToken(Long visitorId) {
+        long now = System.currentTimeMillis();
+        return Jwts.builder().issuer(issuer).subject(visitorId.toString())
+                .id(java.util.UUID.randomUUID().toString())
+                .claim(CLAIM_USER_TYPE, "VISITOR")
+                .issuedAt(new Date(now)).expiration(new Date(now + VISITOR_TTL.toMillis()))
+                .signWith(key).compact();
+    }
+
+
 
     /** HS256 要求密钥至少 32 字节（256 位） */
     private static final int MIN_SECRET_BYTES = 32;

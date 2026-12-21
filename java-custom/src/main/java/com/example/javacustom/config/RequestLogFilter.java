@@ -55,7 +55,7 @@ public class RequestLogFilter extends OncePerRequestFilter {
     /** 不记录日志的路径前缀（静态资源、接口文档及包含敏感财产数据的接口） */
     private static final Set<String> SKIP_PREFIXES = Set.of(
             "/public/", "/swagger-ui.html", "/swagger-ui/", "/v3/api-docs", "/webjars/", "/favicon.ico",
-            "/api/property/",
+            "/api/property/", "/api/visitor", "/api/visit-form",
             // WebSocket 握手不能包装响应（会破坏 101 协议升级），且 URL 上携带 token 不应落日志
             "/ws/", "/ws");
 

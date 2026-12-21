@@ -52,14 +52,17 @@ public class VisitorServiceImpl extends ServiceImpl<VisitorMapper, Visitor> impl
             return null;
         }
         return lambdaQuery()
-                .eq(Visitor::getOpenid, openid)
+                .apply("BINARY openid = {0}", openid)
                 .one();
     }
 
     @Override
-    public Visitor wxLogin(VisitorWxLoginDto dto) {
+    public synchronized Visitor wxLogin(VisitorWxLoginDto dto) {
         Visitor visitor = findByOpenid(dto.getOpenid());
         if (visitor != null) {
+            if (!StringUtils.hasText(dto.getPhone()) && !StringUtils.hasText(dto.getName())) {
+                return visitor;
+            }
             // 已存在则更新可获取的信息，保留原有完善数据
             copyIfPresent(dto.getPhone(), visitor::setPhone);
             copyIfPresent(dto.getName(), visitor::setName);
@@ -73,7 +76,9 @@ public class VisitorServiceImpl extends ServiceImpl<VisitorMapper, Visitor> impl
         newVisitor.setOpenid(dto.getOpenid());
         newVisitor.setPhone(dto.getPhone());
         newVisitor.setName(dto.getName());
-        save(newVisitor);
+        if (!save(newVisitor)) {
+            throw new BusinessException(ApiResponse.CODE_ERROR, "创建访客失败");
+        }
         return newVisitor;
     }
 
@@ -81,13 +86,11 @@ public class VisitorServiceImpl extends ServiceImpl<VisitorMapper, Visitor> impl
     public Visitor wxLoginByCode(VisitorCodeLoginDto dto) {
         // 使用 code 向微信换取真实 openid，避免前端伪造 openid
         WechatSessionResponse session = wechatAuthService.code2Session(dto.getCode());
+        if (session == null || !StringUtils.hasText(session.getOpenid())) {
+            throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "微信登录失败");
+        }
         VisitorWxLoginDto loginDto = new VisitorWxLoginDto();
         loginDto.setOpenid(session.getOpenid());
-        // 手机号由 phoneCode 向微信换取，前端无法直接拿到明文手机号
-        if (StringUtils.hasText(dto.getPhoneCode())) {
-            loginDto.setPhone(wechatAuthService.getPhoneNumber(dto.getPhoneCode()));
-        }
-        loginDto.setName(dto.getName());
         return wxLogin(loginDto);
     }
 

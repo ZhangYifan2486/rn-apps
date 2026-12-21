@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { firstMenuPath, menuPaths } from '../router/menuPaths.js'
 import { ElButton } from 'element-plus'
 import { menuApi, staffApi } from '../api'
 import { useAuthStore } from '../stores/auth'
@@ -160,22 +161,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onWindowResize)
 })
-
-function menuPaths(nodes) {
-  return nodes.flatMap((node) => [
-    ...(node.path ? [node.path.startsWith('/') ? node.path : `/${node.path}`] : []),
-    ...menuPaths(node.children || []),
-  ])
-}
-
-function firstMenuPath(nodes) {
-  for (const node of nodes) {
-    const childPath = firstMenuPath(node.children || [])
-    if (childPath) return childPath
-    if (node.path) return node.path.startsWith('/') ? node.path : `/${node.path}`
-  }
-  return null
-}
 
 async function logout() {
   signingOut.value = true

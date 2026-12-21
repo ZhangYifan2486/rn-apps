@@ -39,14 +39,10 @@ public class VisitFormServiceImpl extends ServiceImpl<VisitFormMapper, VisitForm
     private final SysAdminMapper adminMapper;
 
     @Override
-    public VisitForm create(VisitFormCreateDto dto) {
-        Visitor visitor = findVisitorByOpenid(dto.getOpenid());
-        if (visitor == null) {
-            throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "访客不存在，请先登录");
-        }
-
+    @org.springframework.transaction.annotation.Transactional
+    public VisitForm create(Long visitorId, VisitFormCreateDto dto) {
         VisitForm form = new VisitForm();
-        form.setVisitorId(visitor.getId());
+        form.setVisitorId(visitorId);
         form.setPhone(dto.getPhone());
         form.setIdNumber(dto.getIdNumber());
         form.setDoWhat(dto.getDoWhat());
@@ -60,15 +56,23 @@ public class VisitFormServiceImpl extends ServiceImpl<VisitFormMapper, VisitForm
         form.setVisitEmployer(requireEmployer(dto.getVisitEmployer()));
         form.setStatus(VisitFormStatus.PENDING);
         assertTimeRange(form.getStartTime(), form.getEndTime());
-        save(form);
+        Visitor profile = new Visitor();
+        profile.setId(visitorId);
+        profile.setName(dto.getName().trim());
+        profile.setPhone(dto.getPhone());
+        if (visitorMapper.updateById(profile) == 0) {
+            throw new BusinessException(ApiResponse.CODE_UNAUTHORIZED, "访客不存在，请重新登录");
+        }
+        if (!save(form)) {
+            throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "申请保存失败");
+        }
         return form;
     }
 
     @Override
-    public VisitForm update(Long id, VisitFormUpdateDto dto) {
+    public VisitForm update(Long visitorId, Long id, VisitFormUpdateDto dto) {
         VisitForm form = findById(id);
-        Visitor visitor = findVisitorByOpenid(dto.getOpenid());
-        if (visitor == null || !visitor.getId().equals(form.getVisitorId())) {
+        if (!visitorId.equals(form.getVisitorId())) {
             throw new BusinessException(ApiResponse.CODE_FORBIDDEN, "无权修改该申请单");
         }
         if (!VisitFormStatus.PENDING.equals(form.getStatus())) {
@@ -263,15 +267,40 @@ public class VisitFormServiceImpl extends ServiceImpl<VisitFormMapper, VisitForm
     }
 
     @Override
-    public IPage<VisitForm> myList(long current, long size, String openid) {
-        Visitor visitor = findVisitorByOpenid(openid);
-        if (visitor == null) {
-            return new Page<>(current, size);
+    public java.util.List<Contact> contacts(String name) {
+        if (!StringUtils.hasText(name)) return java.util.List.of();
+        return staffMapper.selectList(new LambdaQueryWrapper<SysStaff>()
+                .select(SysStaff::getId, SysStaff::getName, SysStaff::getDept)
+                .eq(SysStaff::getName, name.trim()).last("LIMIT 20"))
+                .stream().map(s -> new Contact(s.getId().toString(), s.getName(), s.getDept())).toList();
+    }
+
+    @Override
+    public IPage<VisitForm> myList(long current, long size, Long visitorId, String status) {
+        IPage<VisitForm> result = queryPage(current, size, status, java.util.Objects.requireNonNull(visitorId), null);
+        fillStaffNames(result.getRecords());
+        return result;
+    }
+
+    @Override
+    public VisitForm myDetail(Long visitorId, Long id) {
+        VisitForm form = findById(id);
+        if (!visitorId.equals(form.getVisitorId())) {
+            throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "申请单不存在");
         }
-        LambdaQueryWrapper<VisitForm> wrapper = new LambdaQueryWrapper<VisitForm>()
-                .eq(VisitForm::getVisitorId, visitor.getId())
-                .orderByDesc(VisitForm::getId);
-        return page(new Page<>(current, size), wrapper);
+        fillStaffNames(java.util.List.of(form));
+        return form;
+    }
+
+    private void fillStaffNames(java.util.List<VisitForm> forms) {
+        var ids = forms.stream().map(VisitForm::getVisitEmployer)
+                .filter(id -> id != null && id.matches("[0-9]+")).distinct().toList();
+        if (ids.isEmpty()) return;
+        var names = new java.util.HashMap<String, String>();
+        staffMapper.selectList(new LambdaQueryWrapper<SysStaff>()
+                .select(SysStaff::getId, SysStaff::getName).in(SysStaff::getId, ids))
+                .forEach(staff -> names.put(staff.getId().toString(), staff.getName()));
+        forms.forEach(form -> form.setStaffName(names.get(form.getVisitEmployer())));
     }
 
     @Override
@@ -283,15 +312,4 @@ public class VisitFormServiceImpl extends ServiceImpl<VisitFormMapper, VisitForm
         return form;
     }
 
-    /**
-     * 根据 openid 查询访客，供申请单归属校验使用。
-     */
-    private Visitor findVisitorByOpenid(String openid) {
-        if (!StringUtils.hasText(openid)) {
-            return null;
-        }
-        return visitorMapper.selectOne(
-                new LambdaQueryWrapper<Visitor>().eq(Visitor::getOpenid, openid)
-        );
-    }
 }

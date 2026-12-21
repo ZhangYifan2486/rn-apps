@@ -13,9 +13,9 @@ import java.time.LocalDateTime;
 @Schema(description = "访客申请单创建")
 public class VisitFormCreateDto {
 
-    @Schema(description = "申请人 openid，必填", requiredMode = Schema.RequiredMode.REQUIRED)
-    @NotBlank(message = "openid 不能为空")
-    private String openid;
+    @NotBlank(message = "请填写姓名")
+    @jakarta.validation.constraints.Size(max = 50)
+    private String name;
 
     @Schema(description = "来访事由/目的")
     private String doWhat;
@@ -44,6 +44,7 @@ public class VisitFormCreateDto {
 
     @Schema(description = "访客手机号", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "手机号不能为空")
+    @jakarta.validation.constraints.Pattern(regexp = "1[3-9][0-9]{9}", message = "手机号格式不正确")
     private String phone;
 
     @Schema(description = "访客身份证号", requiredMode = Schema.RequiredMode.REQUIRED)

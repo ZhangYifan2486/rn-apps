@@ -17,10 +17,6 @@ export const REQUEST_TIMEOUT = 15000
 export const STORAGE_PREFIX = 'visitor_'
 export const TOKEN_KEY = 'token'
 export const PROFILE_KEY = 'profile'
-// 访客手机号，作为"我的申请"的查询标识
-export const PHONE_KEY = 'phone'
-// 微信 openid（登录接口返回后缓存，用于访客身份同步）
-export const OPENID_KEY = 'openid'
 // 需要刷新列表的标记，提交申请成功后置位
 export const REFRESH_KEY = 'need_refresh'
 

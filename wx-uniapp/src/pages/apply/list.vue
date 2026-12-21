@@ -3,7 +3,7 @@
     <!-- 未登录 -->
     <view v-if="needLogin" class="empty">
       <view class="empty-title">登录后查看申请记录</view>
-      <view class="text-tip">授权手机号后可查看本人的全部来访申请</view>
+      <view class="text-tip">微信登录后可查看本人的全部来访申请</view>
       <button class="btn-primary empty-btn" @click="goLogin">去登录</button>
     </view>
 
@@ -25,12 +25,12 @@
       <block v-if="list.length">
         <view v-for="item in list" :key="item.id" class="card apply-card" @click="goDetail(item)">
           <view class="row-between">
-            <text class="apply-name">{{ item.visitorName || '访客' }}</text>
+            <text class="apply-name">{{ item.fromCompany || '来访申请' }}</text>
             <vi-status-tag :status="item.status" />
           </view>
           <view class="apply-row">
-            <text class="apply-label">来访单位</text>
-            <text class="apply-value">{{ item.company || '-' }}</text>
+            <text class="apply-label">来访地点</text>
+            <text class="apply-value">{{ item.workLocation || '-' }}</text>
           </view>
           <view class="apply-row">
             <text class="apply-label">对接人</text>
@@ -48,9 +48,15 @@
 
         <view class="list-footer">
           <text v-if="loading">加载中...</text>
+          <button v-else-if="loadFailed" class="btn-plain" @click="loadList(false)">加载失败，点击重试</button>
           <text v-else-if="finished">没有更多了</text>
         </view>
       </block>
+
+      <view v-else-if="loadFailed" class="empty">
+        <view class="empty-title">申请记录加载失败</view>
+        <button class="btn-primary empty-btn" @click="loadList(true)">重新加载</button>
+      </view>
 
       <!-- 空态 -->
       <view v-else-if="!loading" class="empty">
@@ -67,6 +73,7 @@
 </template>
 
 <script setup>
+import { myApplications, toApplication } from '@/api/visitor.js'
 import { ref } from 'vue'
 import { onShow, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import viStatusTag from '@/components/vi-status-tag/vi-status-tag.vue'
@@ -85,19 +92,37 @@ const list = ref([])
 const status = ref('')
 const pageNum = ref(1)
 const loading = ref(false)
+const loadFailed = ref(false)
 const finished = ref(false)
 const needLogin = ref(false)
 
-// TODO 待接入：我的申请列表接口（原占位接口为杜撰，已移除）
-function loadList(reset) {
-  if (loading.value) return
+let sequence = 0
+async function loadList(reset) {
+  if (!reset && (loading.value || finished.value)) return
+  const current = ++sequence
   if (reset) {
     pageNum.value = 1
     finished.value = false
+    list.value = []
   }
-  list.value = []
-  finished.value = true
-  uni.stopPullDownRefresh()
+  loadFailed.value = false
+  loading.value = true
+  try {
+    const result = await myApplications(pageNum.value, status.value)
+    if (current !== sequence) return
+    list.value = list.value.concat(result.records.map(toApplication))
+    pageNum.value++
+    finished.value = !result.records.length || list.value.length >= Number(result.total)
+  } catch {
+    if (current !== sequence) return
+    loadFailed.value = true
+    needLogin.value = !storage.get(TOKEN_KEY, '')
+  } finally {
+    if (current === sequence) {
+      loading.value = false
+      uni.stopPullDownRefresh()
+    }
+  }
 }
 
 function changeStatus(value) {
@@ -135,7 +160,7 @@ onPullDownRefresh(() => {
 })
 
 onReachBottom(() => {
-  if (needLogin.value) return
+  if (needLogin.value || loadFailed.value) return
   loadList(false)
 })
 </script>

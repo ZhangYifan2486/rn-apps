@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import {
   ElAlert,
   ElButton,
@@ -53,6 +53,9 @@ const formRules = {
 }
 
 async function loadPage(page = current.value) {
+  pageController?.abort()
+  pageController = new AbortController()
+  const { signal } = pageController
   loading.value = true
   errorMessage.value = ''
   try {
@@ -63,13 +66,15 @@ async function loadPage(page = current.value) {
       startDate: searchStartDate.value || undefined,
       endDate: searchEndDate.value || undefined,
     })
+    if (signal.aborted) return
     records.value = result?.records || []
+    loadAddresses(records.value, signal)
     current.value = Number(result?.current || page)
     total.value = Number(result?.total || 0)
   } catch (error) {
-    errorMessage.value = error.message
+    if (!signal.aborted) errorMessage.value = error.message
   } finally {
-    loading.value = false
+    if (!signal.aborted) loading.value = false
   }
 }
 
@@ -78,6 +83,67 @@ function resetSearch() {
   searchStartDate.value = ''
   searchEndDate.value = ''
   loadPage(1)
+}
+
+const punchColumns = [
+  { key: 'checkIn', label: '上班打卡' },
+  { key: 'checkOut', label: '下班打卡' },
+]
+
+let pageController
+const locations = ref(new Map())
+
+function locationKey(row, key) {
+  return Number(row[key + 'Longitude']) + ',' + Number(row[key + 'Latitude'])
+}
+
+function loadAddresses(rows, signal) {
+  // 同一页相同坐标只查询一次，翻页后丢弃结果。
+  const jobs = new Map()
+  for (const row of rows) {
+    for (const { key } of punchColumns) {
+      if (!row[key] || !hasCoordinates(row[key + 'Longitude'], row[key + 'Latitude'])) continue
+      const point = locationKey(row, key)
+      if (!jobs.has(point)) jobs.set(point, { id: row.id, key, address: '', error: '' })
+    }
+  }
+  locations.value = jobs
+  const queue = locations.value.values()
+  async function worker() {
+    for (const job of queue) {
+      if (signal.aborted) return
+      try {
+        const address = await employeeApi.attendanceAddress(job.id, job.key, signal)
+        if (signal.aborted) return
+        if (address) job.address = address
+        else job.error = '暂无地址'
+      } catch (error) {
+        if (signal.aborted) return
+        job.error = error.message || '地址查询失败'
+      }
+      // 控制连续请求的频率，避免一次性发出整页查询。
+      if (jobs.size > 2) await new Promise(resolve => setTimeout(resolve, 500))
+    }
+  }
+  void worker()
+  void worker()
+}
+
+function punchLocation(row, key) {
+  if (!hasCoordinates(row[key + 'Longitude'], row[key + 'Latitude'])) return null
+  return locations.value.get(locationKey(row, key))
+}
+
+function hasCoordinates(longitude, latitude) {
+  const valid = (value, limit) =>
+    (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
+    Math.abs(Number(value)) <= limit
+  return valid(longitude, 180) && valid(latitude, 90)
+}
+
+function formatLocation(longitude, latitude) {
+  if (!hasCoordinates(longitude, latitude)) return '未记录位置'
+  return `经度 ${Number(longitude).toFixed(6)}  纬度 ${Number(latitude).toFixed(6)}`
 }
 
 function formatDateTime(value) {
@@ -194,6 +260,7 @@ async function deleteRecord(row) {
 }
 
 onMounted(() => loadPage(1))
+onBeforeUnmount(() => pageController?.abort())
 </script>
 
 <template>
@@ -217,7 +284,7 @@ onMounted(() => loadPage(1))
       <div class="panel-toolbar">
         <div>
           <h2>打卡明细</h2>
-          <p>按考勤日期倒序排列；支持按职员 ID 与日期区间筛选。</p>
+          <p>地址由高德地图解析，仅供参考。悬停在地址上可查看经纬度。</p>
         </div>
         <div class="inline-search">
           <el-input-number v-model="searchStaffId" :min="1" controls-position="right" placeholder="职员 ID" />
@@ -249,11 +316,27 @@ onMounted(() => loadPage(1))
           <el-table-column label="考勤日期" width="110">
             <template #default="{ row }">{{ formatDate(row.workDate) }}</template>
           </el-table-column>
-          <el-table-column label="上班打卡" min-width="140">
-            <template #default="{ row }">{{ formatDateTime(row.checkIn) }}</template>
-          </el-table-column>
-          <el-table-column label="下班打卡" min-width="140">
-            <template #default="{ row }">{{ formatDateTime(row.checkOut) }}</template>
+          <el-table-column
+            v-for="punch in punchColumns"
+            :key="punch.key"
+            :label="punch.label"
+            min-width="200"
+          >
+            <template #default="{ row }">
+              <div>{{ formatDateTime(row[punch.key]) }}</div>
+              <small v-if="row[punch.key]" class="punch-location"
+                :title="formatLocation(row[punch.key + 'Longitude'], row[punch.key + 'Latitude'])">
+                <template v-if="punchLocation(row, punch.key)?.address">
+                  {{ punchLocation(row, punch.key).address }}
+                </template>
+                <template v-else>
+                  {{ formatLocation(row[punch.key + 'Longitude'], row[punch.key + 'Latitude']) }}
+                  <span v-if="punchLocation(row, punch.key)" class="location-status">
+                    {{ punchLocation(row, punch.key).error || '正在查询地址…' }}
+                  </span>
+                </template>
+              </small>
+            </template>
           </el-table-column>
           <el-table-column prop="remark" label="备注" min-width="160">
             <template #default="{ row }">{{ row.remark || '—' }}</template>
@@ -338,3 +421,21 @@ onMounted(() => loadPage(1))
     </el-dialog>
   </section>
 </template>
+
+<style scoped>
+.location-status {
+  display: block;
+  color: var(--el-text-color-secondary);
+}
+
+.punch-location {
+  display: block;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+</style>

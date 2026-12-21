@@ -67,6 +67,16 @@ public class EmployeeManagementController {
                 current, size, staffId, startDate, endDate));
     }
 
+    @Operation(summary = "按记录权限实时查询上下班打卡地址")
+    @GetMapping("/attendance/{id}/address")
+    public ApiResponse<String> attendanceAddress(HttpServletRequest request,
+                                                  jakarta.servlet.http.HttpServletResponse response,
+                                                  @PathVariable Long id, @RequestParam String punch) {
+        response.setHeader("Cache-Control", "no-store");
+        return ApiResponse.success(employeeManagementService.attendanceAddress(
+                JwtInterceptor.getLoginUsername(request), JwtInterceptor.getLoginUserType(request), id, punch));
+    }
+
     @Operation(summary = "新增考勤记录（补录/补卡）",
             description = "管理员补录直接生效；职员补录进入待审批，需管理员或 leader 审批通过后才计入员工状态")
     @PostMapping("/attendance")

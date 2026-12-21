@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { firstMenuPath, menuPaths } from './menuPaths.js'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -242,9 +243,10 @@ router.beforeEach((to) => {
     return '/'
   }
   if (hasToken && userType === 'STAFF' && to.name !== 'no-menu-access') {
-    const paths = staffMenuPaths()
+    const menus = readStaffMenus()
+    const paths = menuPaths(menus)
     if (!paths.includes(to.path)) {
-      return firstStaffMenuPath() || { name: 'no-menu-access' }
+      return firstMenuPath(menus) || { name: 'no-menu-access' }
     }
   }
   return true
@@ -257,22 +259,6 @@ function readStaffMenus() {
   } catch {
     return []
   }
-}
-
-function staffMenuPaths(nodes = readStaffMenus()) {
-  return nodes.flatMap((node) => [
-    ...(node.path ? [node.path.startsWith('/') ? node.path : `/${node.path}`] : []),
-    ...staffMenuPaths(node.children || []),
-  ])
-}
-
-function firstStaffMenuPath(nodes = readStaffMenus()) {
-  for (const node of nodes) {
-    const childPath = firstStaffMenuPath(node.children || [])
-    if (childPath) return childPath
-    if (node.path) return node.path.startsWith('/') ? node.path : `/${node.path}`
-  }
-  return null
 }
 
 export default router

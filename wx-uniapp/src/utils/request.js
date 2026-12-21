@@ -9,6 +9,7 @@ import {
   UNAUTHORIZED_CODE,
   FORBIDDEN_CODE,
   TOKEN_KEY,
+  PROFILE_KEY,
 } from '@/config/index.js'
 import { storage } from '@/utils/storage.js'
 
@@ -51,8 +52,14 @@ function toFullUrl(url) {
   return `${base}${path}`
 }
 
-function handleUnauthorized() {
-  storage.remove(TOKEN_KEY)
+export function clearSession() {
+  for (const key of [TOKEN_KEY, PROFILE_KEY, 'phone', 'openid']) storage.remove(key)
+  uni.$emit('visitor-logout')
+}
+
+function handleUnauthorized(header) {
+  if (header.Authorization !== 'Bearer ' + storage.get(TOKEN_KEY, '')) return
+  clearSession()
   toast('登录状态已失效，请重新登录')
 }
 
@@ -100,19 +107,20 @@ export function request(options) {
   if (loading) showLoading(loadingText)
 
   return new Promise((resolve, reject) => {
+    const headers = buildHeader(header, auth)
     uni.request({
       url: toFullUrl(url),
       method: String(method).toUpperCase(),
       data,
       timeout,
-      header: buildHeader(header, auth),
+      header: headers,
       success: (res) => {
         const statusCode = res.statusCode
         const body = res.data
 
         // HTTP 层错误
         if (statusCode === UNAUTHORIZED_CODE) {
-          handleUnauthorized()
+          handleUnauthorized(headers)
           reject({ code: UNAUTHORIZED_CODE, msg: '登录状态已失效' })
           return
         }
@@ -133,7 +141,7 @@ export function request(options) {
           if (body.code === SUCCESS_CODE || body.code === 0) {
             resolve(body.data === undefined ? body : body.data)
           } else if (body.code === UNAUTHORIZED_CODE) {
-            handleUnauthorized()
+            handleUnauthorized(headers)
             reject(body)
           } else {
             if (showError) toast(body.msg || body.message || '操作失败')
@@ -175,8 +183,7 @@ export const del = (url, params, options) =>
  * 小程序运行时没有 XMLHttpRequest，axios 原生包无法直接使用，
  * 因此基于 uni.request 提供与 axios 一致的调用习惯。
  * 完整地址 = http.baseURL + 接口路径
- *   http.get('/visitor/apply/my', { phone })
- *   http.post('/api/visitor/wx-login', { openid, phone, name })
+ *   http.get('/visit-form/my')
  */
 export const http = {
   baseURL,

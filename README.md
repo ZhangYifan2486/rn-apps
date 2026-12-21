@@ -1,6 +1,6 @@
 # Yifan 项目开发要点
 
-> 更新时间：2026-12-15
+> 更新时间：2026-12-20
 > 适用仓库：`d:/other/desk/yifan-word`
 > 说明：本文档依据当前代码、配置与 SQL 脚本盘点整理，记录**现在的实际实现**，作为开发、联调与后续迭代的参考。早期需求与设想见根目录《厂区访客NFC智能终端系统 开发文档 V3.0（新手友好完整版）.md》，两者不一致时以本文档（代码现状）为准。
 
@@ -15,7 +15,7 @@
 | `java-custom/` | 主后端服务 | Java 21、Spring Boot 4.1.1、MyBatis-Plus 3.5.17、MySQL 8、Redis、JJWT 0.13、Spring AI 2.0.0、springdoc 3.1.1、fastjson2 | 已完成：权限/人员/访客/NFC/机房/财产/员工/项目事务/库存商品/态势/AI 助手等接口 |
 | `vue3-admin/` | PC 管理后台 | Vue 3.5、Vite 7、Element Plus 2.14、Pinia 3、Vue Router 4、axios；mapbox-gl、ol(OpenLayers)、@xyflow/vue、liquid-glass-js | 已完成：34 个业务页面 + 登录页 + 模板兜底页 |
 | `wx-uniapp/` | 访客微信小程序 | uni-app（Vue 3）、Vite 5 | 部分完成：提交申请、微信登录/资料；申请列表/详情/车牌为本地占位 |
-| `rn-apps/` | 员工移动端（React Native） | RN 0.81、React 19、React Navigation 7、Redux 5、MMKV | 仅骨架：开屏/登录占位，未接入 Java 后端（baseURL 指向未入库的 8084 服务） |
+| `rn-apps/` | 员工移动端（React Native，仅 Android/iOS） | RN 0.81、React 19、React Navigation 7、Redux 5、MMKV、`react-native-bottom-tabs`（iOS 原生底栏） | 已完成：职员登录、事务/待办、考勤、财账、聊天/系统通知、我的、接口服务器设置；Android 自定义底栏，iOS 系统原生玻璃底栏；已移除 H5/Web 支持 |
 | 根目录 | 环境脚本与文档 | `MySQL.bat`、`redis.bat`、旧开发文档 | MySQL 8.0.46 与 Redis 5 本地运行；无 Express 后端代码入库 |
 
 ### 1.2 本地运行环境
@@ -29,6 +29,7 @@
 | 后端编译 | `mvn -s settings.xml -Dmaven.repo.local=repo compile`（仓库自带 `java-custom/repo` 本地依赖目录；`.vscode/settings.json` 已指定 `settings.xml`） |
 | 管理后台 | `cd vue3-admin && npm run dev`（5173，`vite.config.js` 代理 `/api`、`/public` → `http://localhost:8080`）；`npm run build` 构建 |
 | 小程序 | `wx-uniapp` 使用 `VITE_API_BASE_URL`，默认 `http://localhost:8080/api`；脚本 `dev:mp-weixin` / `build:mp-weixin` / `dev:h5` |
+| 员工端 | `cd rn-apps && npm install --legacy-peer-deps`；Android `npm run android`，iOS 需 macOS + Xcode 26（云端打包见 7.2）；默认接口 `http://192.168.5.47:8080`（`app.json.defaultServerUrl`，可在 App 内「接口设置」修改） |
 | 数据库脚本 | `java-custom/src/main/resources/db/*.sql`，手工执行；所有建表均为 `CREATE TABLE IF NOT EXISTS`，菜单写入为幂等写法（`NOT EXISTS` 插入 + `UPDATE` 修正 + 重算 admin 角色菜单） |
 
 ### 1.3 `application.yml` 关键配置
@@ -844,13 +845,35 @@
 
 ### 7.2 `rn-apps` 员工端（React Native）
 
-- 技术栈：RN 0.81 + React 19 + React Navigation 7 + Redux 5 + `react-native-mmkv` + i18n + 推送/权限/图标等依赖；TS + ESLint + Jest。
-- 当前结构：`App.js`（Redux Provider + ThemeProvider + AppNavigator）、`app/navigation`、`app/store`（user reducer）、`app/utils/request.js`（axios，`baseURL = http://172.20.10.9:8084` 硬编码，token 存 MMKV）、`app/api`（仅 `userApi.login → POST /api/users/login`，Java 后端无此接口）。
-- 页面：Splash（1.5s 后按 token 跳转）、Login（占位登录）、MainTabs 四个 Tab（聊天/通讯录/厂区资讯/我的）均为空占位；**访客审批、NFC 蓝牙、考勤打卡、聊天等业务尚未实现**；仓库内没有 Express 后端代码。
+- 技术栈：RN 0.81 + React 19 + React Navigation 7（Stack + Bottom Tabs）+ Redux 5 + `react-native-mmkv`；使用 `react-native-svg`、`react-native-screens`、`react-native-safe-area-context`、`@react-native-community/geolocation`、`react-native-push-notification`、`@react-native-community/push-notification-ios`、`react-native-permissions`、`@react-native-camera-roll/camera-roll` 等；JavaScript + ESLint + Jest。
+- 平台范围：仅保留 Android / iOS 原生端；已移除 H5/Web 支持（删除 `index.html`、`index.web.js`、`vite.config.mjs`、`web-stubs/`、`public/favicon.png`，移除 `react-dom`、`react-native-web`、`vite`、`@vitejs/plugin-react` 依赖与 `npm run web` 脚本）。
+- 入口与导航：
+  - `App.js`（Redux Provider + ThemeProvider + AppNavigator）；`app/navigation/AppNavigator.js` 用 Stack 管理 `SplashPage`、`LoginPage`、`MainTabs`、`SettingsPage`、`ChatRoomPage`、`SystemNoticePage`，状态栏按 Tab 路由切换深/浅内容。
+  - Android：`@react-navigation/bottom-tabs` 自定义白底底栏 + `app/components/widget/TabIcon.js`（SVG 图标 + 文字标签，底部安全区适配，键盘弹出隐藏），5 个 Tab：事务 / 考勤 / 财账 / 聊天 / 我的。
+  - iOS：`app/navigation/IosNativeMainTabs.ios.js` 使用 `react-native-bottom-tabs` + `@bottom-tabs/react-navigation` 的 `createNativeBottomTabNavigator`，底层为系统原生 `UITabBarController` / SwiftUI `TabView`，图标为 `app/assets/tab-icons/*.png`（`tabBarIconRenderingMode: 'original'` 保留原双色），并通过 `useBottomTabBarHeight()` 给页面预留底部高度；`IosNativeMainTabs.js` 为非 iOS 占位。iOS 26 Liquid Glass 需使用 Xcode 26 / iOS 26 SDK 构建，旧系统呈现对应版本的系统原生材质。
+- 接口与服务器配置：
+  - 默认服务器地址在 `app.json` 的 `defaultServerUrl`（当前 `http://192.168.5.47:8080`）；`app/utils/serverUrl.js` 负责地址校验与规范化；`app/utils/storage.js` 用 MMKV 保存 token、职员用户名（`token` / `staff_username`）及自定义服务器地址（`server_url`）。
+  - `app/utils/request.js`：axios 实例，15s 超时、自动带 `Authorization: Bearer <token>`、业务/网络错误统一提示；请求前后校验 baseURL，切换服务器后旧请求提示「服务器已切换」；登录页「接口设置」与「我的」页入口进入 `SettingsPage`，保存新地址时清除旧服务登录凭证并回到登录页。
+  - `app/api/index.js` 封装：`staffApi`（`/api/staff/login`、`/api/staff/me`、`/api/staff/logout`）、`messageApi`（`/api/messages/pull`、`/api/messages/page`、`/api/messages/unread-count`、`/api/messages/{receiverId}/read`、`/api/messages/read-all`）、`chatApi`（`/api/chat/contacts`、`/api/chat/conversations`、会话消息拉取/发送）、`todoApi`（`/api/todos` 增删改查）、`projectApi`（当前项目、项目事务列表/新建/状态/详情树、职员选项）、`employeeApi`（考勤/请假/加班/出差分页与新增、`/api/employee/attendance/punch` 打卡）、`propertyApi`（资金账户/分类选项/资金流水/资金记账、资产树/资产流水/新建资产）。
+- 页面功能：
+  - `SplashPage`：启动后按本地 token 跳转主界面或登录页；`LoginPage`：职员账号密码登录，成功后播放 `LoginSuccessOverlay` 过渡动画进入 `MainTabs`，页面下方展示并进入「接口设置」。
+  - `TaskPage`（事务）：顶部概览 + 待办 / 事务分组；待办对接 `/api/todos` 支持新建、开始办理、完成、重新打开、删除；事务依赖当前项目（`GET /api/projects/current`，后台未选择当前项目时提示先在后台/Web 端选择），对接 `/api/projects/{id}/tasks` 支持新建、派生、更新状态、查看详情树。
+  - `AttendancePage`（考勤）：考勤 / 加班 / 出差 / 请假分页展示与申请（补卡、加班、出差、请假），支持上下班打卡；打卡时申请定位权限并携带经纬度（Android 由 `PermissionsAndroid` 统一申请，iOS 走系统定位授权）。
+  - `FinancePage`（财账）：资金账户与资金流水、新建资金账户、资金增加/扣减记账；资产树、资产操作流水、新建资产。
+  - `ChatPage` / `ChatRoomPage`（聊天）：联系人、会话列表、发起会话与未读统计；会话页为独立 Stack 页面（不显示底部导航），支持拉取最新消息、增量拉取与发送消息。
+  - `SystemNoticePage`（系统通知）：系统消息分页、未读数、单条已读与全部已读，支持实时刷新；独立 Stack 页面，不显示底部导航。
+  - `MyPage`（我的）：展示 `/api/staff/me` 职员信息（部门、手机号、车牌等，身份证脱敏）、进入「接口设置」、退出登录（清理本地 token/用户名并回到登录页）。
+  - 未挂载页面：`app/components/contacts/ContactsPage.js`、`app/components/news/FactoryNewsPage.js` 为遗留占位组件，当前导航未引用。
+- 实时消息与本地通知：
+  - `app/utils/realtime.js` 连接 `ws(s)://<server>/ws/messages?token=...`，断线自动重连、App 回到前台自动重连，`onRealtimeMessage` 供页面订阅；`ChatPage` / `ChatRoomPage` / `SystemNoticePage` 在 WebSocket 不可用时用轮询兜底。
+  - `app/utils/messageCenter.js` 启动及回前台时增量拉取 `/api/messages/pull`（游标按服务器 + 职员保存在 MMKV，默认服务器沿用旧 `last_receiver_id_<username>`），新消息经 `NotificationHelper` 发送本地通知；Android 13+ 申请通知权限。
+- 构建、测试与 iOS 云端打包：
+  - 本地开发：`cd rn-apps && npm install --legacy-peer-deps`；Android `npm run android`（或 `npm start` 后无线调试：`adb connect <手机IP>:<端口>`，并 `adb reverse tcp:8081 tcp:8081`）；iOS `npm run ios` 需 macOS + Xcode 26，Windows 本机无法构建。测试/检查：`npm test`（Jest：`__tests__/App.test.tsx` 与 `__tests__/ServerSettings.test.js`）、`npm run lint`。
+  - iOS 云端打包：`.github/workflows/ios-ipa.yml` 在 GitHub Actions `macos-15-intel` Runner 上执行：稀疏检出 `rn-apps` → `Select Xcode 26`（优先选择预装 Xcode 26.x；Runner 默认 Xcode 16.4 仅带 iOS 18 SDK，无法启用 iOS 26 Liquid Glass）→ `npm ci --legacy-peer-deps` → `pod install` → `xcodebuild clean archive`（`CODE_SIGNING_ALLOWED=NO` 未签名）→ 打包 `nativeApp-unsigned.ipa` → 上传 artifact `nativeApp-ipa-unsigned`（保留 14 天）。推送到 `master` / `main` 且改动涉及 `rn-apps/**` 或工作流文件时自动触发，也可在 Actions 页面手动 `workflow_dispatch`；未签名 IPA 需自行签名/侧载安装。
 
 ### 7.3 与旧版《开发文档 V3.0》的主要差异
 
-- 旧文档设想的「Express.js 轻量后端」未入库；RN 端目前为骨架且接口地址不可用。
+- 旧文档设想的「Express.js 轻量后端」未入库；移动端与后台统一对接 `java-custom`，RN 端已实现登录、事务/待办、考勤、财账、聊天/通知等页面并支持在 App 内配置接口服务器地址。
 - 小程序端目前仅「提交来访申请」「微信登录/资料」真实对接 Java 后端，其余申请列表/详情/车牌为本地占位。
 - 管理后台实际实现的模块多于旧文档：态势信息、AI 助手、机房管理、财产管理、员工管理、项目事务、库存/商品、字典管理等均已有独立页面与接口。
 - 旧文档中 NFC 硬件蓝牙连接仍规划在员工 RN APP，后端已具备 NFC 设备发放/回收/禁用/终端校验接口，可支撑后续 RN 端接入。
@@ -912,6 +935,6 @@
 4. **AI 配置默认值**：`sys_agent_config` 默认 api_key 为空；需在「AI 助手配置」页填写可用 Key 后前端浮窗才可对话（`hasApiKey=false` 时输入禁用并提示去配置）。
 5. **地图 Token**：`vue3-admin/.env.local` 含 Mapbox token，已被 `.gitignore` 忽略；`.env.example` 未列出 `VITE_API_BASE_URL`、`VITE_MAPBOX_SITUATION_STYLE_URL`，新环境需自行配置。
 6. **旧模板文件**：`HomeView.vue`、`AboutView.vue`、`stores/counter.js` 未使用；`components/NavigationTree*` 依赖后端菜单字段不可随意改名。
-7. **移动端**：`rn-apps` 未接入 Java 后端（baseURL 指向不可用 8084，登录接口 `/api/users/login` 不存在）；`wx-uniapp` 申请列表/详情/车牌为本地占位，未对接真实接口。
+7. **移动端**：`rn-apps` 已接入 `java-custom`（默认服务器地址在 `app.json.defaultServerUrl`，App 内可在「接口设置」修改；已移除 H5/Web 支持）；iOS 云端打包产物为未签名 IPA，安装前需自行签名/侧载，且 iOS 26 原生玻璃效果依赖工作流的 Xcode 26 选择步骤；`wx-uniapp` 申请列表/详情/车牌仍为本地占位，未对接真实接口。
 8. **历史库兼容**：`biz_inventory_log` 旧库需手工 `ALTER TABLE ... ADD COLUMN remark`；`sys_dict` 旧库需重新执行 `dict_management.sql`（自动补 `value_type` 并将 `dict_value` 扩为 TEXT，同时写入 `todo_category`）；新增的 `biz_todo.task_id` 外键依赖 `project_task` 表，需先执行 `project_task_management.sql` 再执行 `todo_management.sql`；多个 SQL 脚本内含旧库补列/清理存储过程（资产/预定/考勤/机房经纬度/资金流水字段），执行后可自动修正旧表结构。
 9. **编码/换行**：仓库部分 Java/SQL 文件为 LF、部分前端文件提示 CRLF 转换警告（Git `core.autocrlf` 相关），提交时注意不要产生无意义的整文件换行变更。

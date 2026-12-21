@@ -1,7 +1,7 @@
 package com.example.javacustom.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.example.javacustom.annotation.IgnoreToken;
+import com.example.javacustom.annotation.VisitorOnly;
 import com.example.javacustom.dto.VisitFormAuditDto;
 import com.example.javacustom.dto.VisitFormCreateDto;
 import com.example.javacustom.dto.VisitFormUpdateDto;
@@ -38,21 +38,21 @@ public class VisitFormController {
      * 访客提交申请单（小程序端）。
      */
     @Operation(summary = "提交访客申请单", description = "访客在小程序端填写并提交申请，状态默认待审批")
-    @IgnoreToken
+    @VisitorOnly
     @PostMapping
-    public ApiResponse<VisitForm> create(@RequestBody @Valid VisitFormCreateDto dto) {
-        return ApiResponse.success("提交成功", visitFormService.create(dto));
+    public ApiResponse<VisitForm> create(HttpServletRequest request, @RequestBody @Valid VisitFormCreateDto dto) {
+        return ApiResponse.success("提交成功", visitFormService.create(JwtInterceptor.getVisitorId(request), dto));
     }
 
     /**
      * 访客修改自己的申请单（小程序端，仅限待审批）。
      */
     @Operation(summary = "修改访客申请单", description = "仅可修改待审批状态的自己的申请单")
-    @IgnoreToken
+    @VisitorOnly
     @PutMapping("/{id}")
-    public ApiResponse<VisitForm> update(@PathVariable Long id,
+    public ApiResponse<VisitForm> update(HttpServletRequest request, @PathVariable Long id,
                                          @RequestBody @Valid VisitFormUpdateDto dto) {
-        return ApiResponse.success("修改成功", visitFormService.update(id, dto));
+        return ApiResponse.success("修改成功", visitFormService.update(JwtInterceptor.getVisitorId(request), id, dto));
     }
 
     /**
@@ -85,18 +85,28 @@ public class VisitFormController {
     /**
      * 查询当前访客的申请单列表（小程序端）。
      */
-    @Operation(summary = "我的申请单", description = "小程序端根据 openid 查询自己的申请单列表")
-    @IgnoreToken
-    @GetMapping("/my")
-    public ApiResponse<IPage<VisitForm>> myList(@RequestParam(defaultValue = "1") long current,
-                                                @RequestParam(defaultValue = "10") long size,
-                                                @RequestParam String openid) {
-        return ApiResponse.success(visitFormService.myList(current, size, openid));
+    @VisitorOnly
+    @GetMapping("/contacts")
+    public ApiResponse<java.util.List<VisitFormService.Contact>> contacts(@RequestParam String name) {
+        return ApiResponse.success(visitFormService.contacts(name));
     }
 
-    /**
-     * 根据 ID 查询申请单。
-     */
+    @VisitorOnly
+    @GetMapping("/my")
+    public ApiResponse<IPage<VisitForm>> myList(HttpServletRequest request,
+                                                @RequestParam(defaultValue = "1") long current,
+                                                @RequestParam(defaultValue = "10") long size,
+                                                @RequestParam(required = false) String status) {
+        return ApiResponse.success(visitFormService.myList(Math.max(1, current), Math.clamp(size, 1, 50),
+                JwtInterceptor.getVisitorId(request), status));
+    }
+
+    @VisitorOnly
+    @GetMapping("/my/{id}")
+    public ApiResponse<VisitForm> myDetail(HttpServletRequest request, @PathVariable Long id) {
+        return ApiResponse.success(visitFormService.myDetail(JwtInterceptor.getVisitorId(request), id));
+    }
+
     @Operation(summary = "根据 ID 查询申请单")
     @GetMapping("/{id}")
     public ApiResponse<VisitForm> getById(@PathVariable Long id) {
