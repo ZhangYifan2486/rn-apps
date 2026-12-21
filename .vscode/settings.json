@@ -1,5 +1,5 @@
 {
-    "window.zoomLevel": 0.77,
+    "window.zoomLevel": 0.6,
     "maven.settingsFile": "${workspaceFolder}/java-custom/settings.xml",
     "java.configuration.maven.userSettings": "${workspaceFolder}/java-custom/settings.xml",
     "java.configuration.updateBuildConfiguration": "automatic",

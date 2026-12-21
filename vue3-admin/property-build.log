@@ -1,0 +1,126 @@
+
+> vue3-admin@0.0.1 build
+> vite build
+
+vite v7.3.6 building client environment for production...
+transforming...
+✓ 1980 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                         0.40 kB │ gzip:   0.28 kB
+dist/assets/AttendanceRecordsView-DZEOaznQ.css          0.30 kB │ gzip:   0.20 kB
+dist/assets/RolesView-D_DLJRbs.css                      0.33 kB │ gzip:   0.22 kB
+dist/assets/NoMenuAccessView-BUPJLFHW.css               0.45 kB │ gzip:   0.28 kB
+dist/assets/ProjectsView-9Zxj0htV.css                   0.49 kB │ gzip:   0.28 kB
+dist/assets/PropertyCategoriesView-B3l7oh46.css         0.78 kB │ gzip:   0.31 kB
+dist/assets/PropertyLogsView-CKX2sz0B.css               0.99 kB │ gzip:   0.38 kB
+dist/assets/DictionariesView-NLYbSBw3.css               1.03 kB │ gzip:   0.43 kB
+dist/assets/AgentConfigView-C5kYfi2a.css                1.89 kB │ gzip:   0.68 kB
+dist/assets/PropertyFundsView-DL1ox9Yo.css              2.28 kB │ gzip:   0.79 kB
+dist/assets/PropertySubscriptionsView-k4ENCgVg.css      2.42 kB │ gzip:   0.76 kB
+dist/assets/InventoryView-CcV-SUgl.css                  2.51 kB │ gzip:   0.80 kB
+dist/assets/PropertyAssetsView-yUKNB89h.css             2.92 kB │ gzip:   0.87 kB
+dist/assets/ProductsView-C1dddp6L.css                   3.14 kB │ gzip:   0.94 kB
+dist/assets/DatacenterServersView-m5uEe6Ox.css          3.74 kB │ gzip:   1.02 kB
+dist/assets/TasksView-BL9e7Rtr.css                      4.04 kB │ gzip:   1.28 kB
+dist/assets/DashboardView-B3jo4F8W.css                  4.34 kB │ gzip:   1.13 kB
+dist/assets/PropertyReservationsView-BhcPs0hI.css       5.62 kB │ gzip:   1.60 kB
+dist/assets/LoginView-BWAiJmBj.css                      6.93 kB │ gzip:   2.01 kB
+dist/assets/TodosView-T2YJMjs4.css                      7.54 kB │ gzip:   2.08 kB
+dist/assets/DatacenterSitesView-CbGwGnDe.css            9.02 kB │ gzip:   2.31 kB
+dist/assets/AdminLayout-CG2-a_vk.css                   11.95 kB │ gzip:   2.87 kB
+dist/assets/style-C3d18Dpl.css                         14.95 kB │ gzip:   2.77 kB
+dist/assets/SituationView-CCw6AmjU.css                 22.80 kB │ gzip:   4.62 kB
+dist/assets/mapbox-gl-2SpmgbjZ.css                     42.16 kB │ gzip:   5.79 kB
+dist/assets/index-DUERScWO.css                        410.25 kB │ gzip:  58.19 kB
+dist/assets/typescript-Bp3YSIOJ.js                      0.03 kB │ gzip:   0.05 kB
+dist/assets/validator-DYhjqgH-.js                       0.09 kB │ gzip:   0.10 kB
+dist/assets/_plugin-vue_export-helper-DlAUqK2U.js       0.09 kB │ gzip:   0.10 kB
+dist/assets/NoMenuAccessView-BfxPRkhe.js                0.57 kB │ gzip:   0.49 kB
+dist/assets/index-DQhEBNz6.js                           0.63 kB │ gzip:   0.39 kB
+dist/assets/vnode-CV42bzH0.js                           0.68 kB │ gzip:   0.42 kB
+dist/assets/event-CJJQmmz4.js                           0.70 kB │ gzip:   0.45 kB
+dist/assets/index-B21cwY77.js                           0.91 kB │ gzip:   0.51 kB
+dist/assets/omit-BP_I6B3Z.js                            0.96 kB │ gzip:   0.58 kB
+dist/assets/debounce-DopUi-Py.js                        1.06 kB │ gzip:   0.57 kB
+dist/assets/index-pn7ubSyv.js                           1.19 kB │ gzip:   0.53 kB
+dist/assets/MenuPlaceholderView-JUP-VD_v.js             1.23 kB │ gzip:   0.76 kB
+dist/assets/scroll-nTXoazk_.js                          1.52 kB │ gzip:   0.77 kB
+dist/assets/index-BFC8HA0R.js                           1.60 kB │ gzip:   0.55 kB
+dist/assets/index-Cww7H9mn.js                           1.91 kB │ gzip:   0.88 kB
+dist/assets/index-B3qMOHyb.js                           1.97 kB │ gzip:   0.93 kB
+dist/assets/index-CtOqPK_x.js                           2.11 kB │ gzip:   1.08 kB
+dist/assets/auth-CgkLng7o.js                            2.27 kB │ gzip:   0.73 kB
+dist/assets/LoginLogsView-BpE-lQ-l.js                   3.79 kB │ gzip:   1.86 kB
+dist/assets/index-D-EdPcRA.js                           4.46 kB │ gzip:   1.61 kB
+dist/assets/index-Dqa2bz9p.js                           4.49 kB │ gzip:   1.81 kB
+dist/assets/_baseClone-D9QrpBm7.js                      4.81 kB │ gzip:   1.96 kB
+dist/assets/index-DrS4OeXJ.js                           5.04 kB │ gzip:   1.74 kB
+dist/assets/index-CKDLjSNX.js                           5.28 kB │ gzip:   2.19 kB
+dist/assets/ProjectsView-DTT7jt1f.js                    5.29 kB │ gzip:   2.29 kB
+dist/assets/EmployeeStatusView-B07sgRn7.js              5.50 kB │ gzip:   2.45 kB
+dist/assets/LoginView-CrvtaYSE.js                       6.58 kB │ gzip:   3.20 kB
+dist/assets/browser-Cbya1ruh.js                         7.01 kB │ gzip:   2.94 kB
+dist/assets/index-DJkRNZid.js                           7.14 kB │ gzip:   2.88 kB
+dist/assets/DepartmentsView-U7R66-Gy.js                 7.28 kB │ gzip:   2.82 kB
+dist/assets/PropertyCategoriesView-B1Y_7NOb.js          7.43 kB │ gzip:   2.94 kB
+dist/assets/index-DDsX15zs.js                           7.67 kB │ gzip:   3.30 kB
+dist/assets/AgentConfigView-DtLKWtzn.js                 7.86 kB │ gzip:   3.18 kB
+dist/assets/AdminsView-Bhcbk2I9.js                      8.07 kB │ gzip:   3.23 kB
+dist/assets/VisitFormsView-C0t3ZGwI.js                  8.41 kB │ gzip:   3.29 kB
+dist/assets/TripRecordsView-Bt_DyiHI.js                 8.83 kB │ gzip:   3.32 kB
+dist/assets/index-DDUlp-qv.js                           9.08 kB │ gzip:   3.29 kB
+dist/assets/OvertimeRecordsView-b7rRO5mc.js             9.13 kB │ gzip:   3.40 kB
+dist/assets/FieldworkRecordsView-Dlddu-d-.js            9.27 kB │ gzip:   3.42 kB
+dist/assets/ReimbursementRecordsView-BJ1iOQsU.js       10.54 kB │ gzip:   3.94 kB
+dist/assets/LeaveRecordsView-COSHy0Ov.js               10.65 kB │ gzip:   3.93 kB
+dist/assets/VisitorsView-BfmnRJim.js                   11.08 kB │ gzip:   3.88 kB
+dist/assets/ProductsView-CbYb3y9r.js                   11.42 kB │ gzip:   4.46 kB
+dist/assets/index-B2XVCJxE.js                          11.56 kB │ gzip:   4.29 kB
+dist/assets/index-CB6HXLd2.js                          11.79 kB │ gzip:   4.60 kB
+dist/assets/PropertySubscriptionsView-Bka2edUc.js      11.80 kB │ gzip:   4.38 kB
+dist/assets/index-0q5HbXO7.js                          11.84 kB │ gzip:   4.05 kB
+dist/assets/MenusView-NY9eBBAg.js                      11.88 kB │ gzip:   4.45 kB
+dist/assets/index-DVavBlIV.js                          11.90 kB │ gzip:   4.46 kB
+dist/assets/AttendanceRecordsView-BHHE8raX.js          11.96 kB │ gzip:   4.71 kB
+dist/assets/index-IvI-CX7i.js                          12.72 kB │ gzip:   5.28 kB
+dist/assets/RolesView-DM93KO5Z.js                      13.44 kB │ gzip:   5.41 kB
+dist/assets/TasksView-BGjaDeR1.js                      13.79 kB │ gzip:   5.27 kB
+dist/assets/DatacenterServersView-BZ8-9-Ro.js          14.02 kB │ gzip:   4.64 kB
+dist/assets/StaffsView-I9eAOIMl.js                     14.20 kB │ gzip:   4.59 kB
+dist/assets/PropertyLogsView-B007Hl4-.js               14.30 kB │ gzip:   4.86 kB
+dist/assets/DictionariesView-nYZKnCWR.js               15.07 kB │ gzip:   5.40 kB
+dist/assets/index-CKKkB26N.js                          16.07 kB │ gzip:   5.90 kB
+dist/assets/PropertyAssetsView-LZnwT6aT.js             16.94 kB │ gzip:   6.07 kB
+dist/assets/PropertyFundsView-BYsigVFN.js              17.00 kB │ gzip:   5.73 kB
+dist/assets/NfcDevicesView-TMipuOZZ.js                 19.17 kB │ gzip:   5.42 kB
+dist/assets/TodosView-ctgKD4ck.js                      19.31 kB │ gzip:   7.47 kB
+dist/assets/index-CihP1Uhq.js                          19.35 kB │ gzip:   7.68 kB
+dist/assets/InventoryView-CvatXbXE.js                  20.59 kB │ gzip:   7.43 kB
+dist/assets/PropertyReservationsView-CdpiZvpN.js       21.71 kB │ gzip:   7.28 kB
+dist/assets/DashboardView-MhdntbMM.js                  23.03 kB │ gzip:   6.81 kB
+dist/assets/index-DTbwT5A6.js                          23.83 kB │ gzip:   9.19 kB
+dist/assets/index-DryHw_0v.js                          27.13 kB │ gzip:   9.54 kB
+dist/assets/index-BxtnDg8X.js                          29.12 kB │ gzip:   9.73 kB
+dist/assets/index-CFW3giIL.js                          30.38 kB │ gzip:  10.41 kB
+dist/assets/AdminLayout-kfUzpok6.js                    35.76 kB │ gzip:  13.82 kB
+dist/assets/index-d9Elv9DQ.js                          45.32 kB │ gzip:  16.21 kB
+dist/assets/index-auLK-R0r.js                          77.48 kB │ gzip:  26.98 kB
+dist/assets/index-CkcCh1_R.js                          89.01 kB │ gzip:  30.48 kB
+dist/assets/index-DwRfXt7G.js                         102.97 kB │ gzip:  28.73 kB
+dist/assets/index-CA9_R1Iv.js                         177.25 kB │ gzip:  67.72 kB
+dist/assets/style-CrUcEWnn.js                         202.74 kB │ gzip:  65.90 kB
+dist/assets/DatacenterSitesView-DNJrEAJ4.js           335.57 kB │ gzip: 100.18 kB
+dist/assets/SituationView-wqTJ9rJI.js                 519.10 kB │ gzip: 133.38 kB
+dist/assets/mapbox-gl-DZBa7RCX.js                   1,962.41 kB │ gzip: 557.32 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 17.44s
+npm notice
+npm notice New major version of npm available! 10.9.8 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
