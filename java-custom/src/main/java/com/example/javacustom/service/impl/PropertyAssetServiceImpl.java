@@ -53,7 +53,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
     }
 
     private LambdaQueryWrapper<PropertyAsset> scoped() {
-        return PropertyDataScope.filter(staffMapper, new LambdaQueryWrapper<PropertyAsset>(), PropertyAsset::getOwnerStaffId);
+        return PropertyDataScope.filter(staffMapper, new LambdaQueryWrapper<PropertyAsset>(), PropertyAsset::getCreatorStaffId, PropertyAsset::getCreatorType);
     }
 
     @Override
@@ -90,7 +90,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
         if (asset == null) {
             throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "资产不存在");
         }
-        PropertyDataScope.check(staffMapper, asset.getOwnerStaffId());
+        PropertyDataScope.checkRead(staffMapper, asset.getCreatorStaffId(), asset.getCreatorType());
         applyEffectiveValue(asset);
         return asset;
     }
@@ -102,7 +102,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
         dto.setOwnerStaffId(PropertyDataScope.owner(staffMapper, dto.getOwnerStaffId()));
         validateStaff(dto.getOwnerStaffId(), "所属人");
         ensureValidParent(null, dto.getParentId());
-        requireSameOwner(dto);
+        requireSameOwner(dto, PropertyDataScope.staffId(staffMapper) == null ? "ADMIN" : "STAFF", PropertyDataScope.staffId(staffMapper));
 
         LocalDateTime now = LocalDateTime.now();
         BigDecimal estimatedValue = normalizedMoney(dto.getEstimatedValue(), "预估价值");
@@ -121,6 +121,9 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
         asset.setRemark(trimToNull(dto.getRemark()));
         asset.setStatus(STATUS_ACTIVE);
         asset.setCreatedBy(operatorUsername);
+        Long creatorStaffId = PropertyDataScope.staffId(staffMapper);
+        asset.setCreatorType(creatorStaffId == null ? "ADMIN" : "STAFF");
+        asset.setCreatorStaffId(creatorStaffId);
         asset.setCreatedAt(now);
         asset.setUpdatedAt(now);
         if (!save(asset)) {
@@ -144,7 +147,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
         dto.setOwnerStaffId(PropertyDataScope.owner(staffMapper, dto.getOwnerStaffId()));
         validateStaff(dto.getOwnerStaffId(), "所属人");
         ensureValidParent(id, dto.getParentId());
-        requireSameOwner(dto);
+        requireSameOwner(dto, asset.getCreatorType(), asset.getCreatorStaffId());
         long otherOwners = count(new LambdaQueryWrapper<PropertyAsset>().eq(PropertyAsset::getParentId, id)
                 .apply("NOT (owner_staff_id <=> {0})", dto.getOwnerStaffId()));
         if (otherOwners > 0) throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "父子资产所属人必须一致");
@@ -230,7 +233,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
         Long currentStaffId = PropertyDataScope.staffId(staffMapper);
         if (currentStaffId != null) {
             query.inSql(PropertyAssetLog::getAssetId,
-                    "SELECT id FROM property_asset WHERE owner_staff_id = " + currentStaffId);
+                    "SELECT id FROM property_asset WHERE creator_type = 'ADMIN' OR creator_staff_id = " + currentStaffId);
         }
         IPage<PropertyAssetLog> page = logMapper.selectPage(
                 new Page<>(safeCurrent(current), safeSize(size)),
@@ -282,15 +285,22 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
         if (asset == null) {
             throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "资产不存在");
         }
-        PropertyDataScope.check(staffMapper, asset.getOwnerStaffId());
+        PropertyDataScope.checkWrite(staffMapper, asset.getCreatorStaffId(), asset.getOwnerStaffId(), asset.getCreatorType());
         return asset;
     }
 
-    private void requireSameOwner(PropertyAssetDto dto) {
+    private void requireSameOwner(PropertyAssetDto dto, String creatorType, Long creatorStaffId) {
         if (dto.getParentId() == null) return;
         PropertyAsset parent = getById(dto.getParentId());
         if (parent == null) throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "父级资产不存在");
-        PropertyDataScope.check(staffMapper, parent.getOwnerStaffId());
+        PropertyDataScope.checkWrite(staffMapper, parent.getCreatorStaffId(), parent.getOwnerStaffId(), parent.getCreatorType());
+        if (!Objects.equals(creatorType, parent.getCreatorType()) || !Objects.equals(creatorStaffId, parent.getCreatorStaffId())) {
+            throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "父子资产必须具有相同的可见范围");
+        }
+        Long creatorId = PropertyDataScope.staffId(staffMapper);
+        if (creatorId != null && !creatorId.equals(parent.getCreatorStaffId())) {
+            throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "个人资产只能挂在本人创建的资产下");
+        }
         if (!Objects.equals(parent.getOwnerStaffId(), dto.getOwnerStaffId())) {
             throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "父子资产所属人必须一致");
         }
@@ -315,7 +325,7 @@ public class PropertyAssetServiceImpl extends ServiceImpl<PropertyAssetMapper, P
             if (ancestor == null) {
                 throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "父级资产不存在");
             }
-            PropertyDataScope.check(staffMapper, ancestor.getOwnerStaffId());
+            PropertyDataScope.checkWrite(staffMapper, ancestor.getCreatorStaffId(), ancestor.getOwnerStaffId(), ancestor.getCreatorType());
             if (!STATUS_ACTIVE.equals(ancestor.getStatus())) {
                 throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "不能将已归档或消耗的资产设为父级");
             }

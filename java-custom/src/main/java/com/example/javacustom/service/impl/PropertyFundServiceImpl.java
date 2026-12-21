@@ -52,7 +52,7 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
     }
 
     private LambdaQueryWrapper<PropertyFund> scoped() {
-        return PropertyDataScope.filter(staffMapper, new LambdaQueryWrapper<PropertyFund>(), PropertyFund::getOwnerStaffId);
+        return PropertyDataScope.filter(staffMapper, new LambdaQueryWrapper<PropertyFund>(), PropertyFund::getCreatorStaffId, PropertyFund::getCreatorType);
     }
 
     @Override
@@ -92,7 +92,7 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
         if (fund == null) {
             throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "资金账户不存在");
         }
-        PropertyDataScope.check(staffMapper, fund.getOwnerStaffId());
+        PropertyDataScope.checkRead(staffMapper, fund.getCreatorStaffId(), fund.getCreatorType());
         return fund;
     }
 
@@ -115,6 +115,9 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
         fund.setRemark(trimToNull(dto.getRemark()));
         fund.setStatus(STATUS_ACTIVE);
         fund.setCreatedBy(operatorUsername);
+        Long creatorStaffId = PropertyDataScope.staffId(staffMapper);
+        fund.setCreatorType(creatorStaffId == null ? "ADMIN" : "STAFF");
+        fund.setCreatorStaffId(creatorStaffId);
         fund.setCreatedAt(now);
         fund.setUpdatedAt(now);
         if (!save(fund)) {
@@ -244,7 +247,7 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
         Long currentStaffId = PropertyDataScope.staffId(staffMapper);
         if (currentStaffId != null) {
             query.inSql(PropertyFundLog::getFundId,
-                    "SELECT id FROM property_fund WHERE owner_staff_id = " + currentStaffId);
+                    "SELECT id FROM property_fund WHERE creator_type = 'ADMIN' OR creator_staff_id = " + currentStaffId);
         }
         IPage<PropertyFundLog> page = logMapper.selectPage(
                 new Page<>(safeCurrent(current), safeSize(size)),
@@ -268,7 +271,7 @@ public class PropertyFundServiceImpl extends ServiceImpl<PropertyFundMapper, Pro
         if (fund == null) {
             throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "资金账户不存在");
         }
-        PropertyDataScope.check(staffMapper, fund.getOwnerStaffId());
+        PropertyDataScope.checkWrite(staffMapper, fund.getCreatorStaffId(), fund.getOwnerStaffId(), fund.getCreatorType());
         return fund;
     }
 

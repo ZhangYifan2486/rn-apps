@@ -31,9 +31,24 @@ public final class PropertyDataScope {
     }
 
     public static <T> LambdaQueryWrapper<T> filter(SysStaffMapper mapper, LambdaQueryWrapper<T> query,
-                                                   SFunction<T, ?> owner) {
+                                                   SFunction<T, ?> creator, SFunction<T, ?> creatorType) {
         Long id = staffId(mapper);
-        return query.eq(id != null, owner, id);
+        if (id != null) query.and(q -> q.eq(creatorType, "ADMIN").or().eq(creator, id));
+        return query;
+    }
+
+    public static void checkRead(SysStaffMapper mapper, Long creator, String creatorType) {
+        Long id = staffId(mapper);
+        if (id != null && !"ADMIN".equals(creatorType) && !id.equals(creator)) {
+            throw new BusinessException(ApiResponse.CODE_NOT_FOUND, "数据不存在或无权访问");
+        }
+    }
+
+    public static void checkWrite(SysStaffMapper mapper, Long creator, Long owner, String creatorType) {
+        Long id = staffId(mapper);
+        if (id != null && !(id.equals(creator) || ("ADMIN".equals(creatorType) && id.equals(owner)))) {
+            throw new BusinessException(ApiResponse.CODE_FORBIDDEN, "仅本人或管理员可操作");
+        }
     }
 
     public static void check(SysStaffMapper mapper, Long owner) {

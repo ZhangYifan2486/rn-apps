@@ -49,6 +49,12 @@ public class PropertyFund {
     @TableField("created_by")
     private String createdBy;
 
+    @TableField("creator_type")
+    private String creatorType;
+
+    @TableField("creator_staff_id")
+    private Long creatorStaffId;
+
     @TableField("created_at")
     private LocalDateTime createdAt;
 

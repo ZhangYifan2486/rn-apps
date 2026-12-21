@@ -77,4 +77,19 @@ class PropertyDataScopeTest {
         RequestContextHolder.resetRequestAttributes();
         assertThrows(BusinessException.class, () -> PropertyDataScope.staffId(staff));
     }
+
+    @Test void administratorCreatedFundsAreReadableButNotWritableByUnassignedStaff() {
+        var fund = new PropertyFund();
+        fund.setCreatorType("ADMIN");
+        when(funds.selectById(7L)).thenReturn(fund);
+        when(funds.selectOne(any())).thenReturn(fund);
+        assertSame(fund, fundService.findById(7L));
+        assertThrows(BusinessException.class, () -> fundService.archive(7L, "same-name", ""));
+        fund.setCreatorType("STAFF");
+        fund.setCreatorStaffId(99L);
+        fund.setOwnerStaffId(12L);
+        assertThrows(BusinessException.class, () -> fundService.findById(7L));
+        fund.setCreatorStaffId(12L);
+        assertSame(fund, fundService.findById(7L));
+    }
 }

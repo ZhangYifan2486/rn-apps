@@ -194,6 +194,7 @@ class PropertyAssetServiceImplTest {
         asset.setName("资产");
         asset.setEstimatedValue(new BigDecimal("100.00"));
         asset.setStatus("ACTIVE");
+        asset.setCreatorType("ADMIN");
         return asset;
     }
 }

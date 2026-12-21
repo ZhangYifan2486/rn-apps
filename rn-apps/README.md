@@ -95,3 +95,11 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+
+## 主题与个人财产
+
+在“我的 → 设置 → 应用主题”选择蓝色、黄色、绿色或黑色，选择会保存在本机。记账分类支持圆形按钮。
+
+财产可见范围由服务端按创建者身份控制。管理员创建的资金、资产及关联流水对职员开放查看，职员创建的数据仅本人及管理员可见。操作权限由服务端单独校验。
+
+已有 Java 数据库升级时执行 java-custom/src/main/resources/db/property_creator_scope.sql，再重启 Java 服务。脚本按可确认的创建人回填身份，无法确认的记录暂时仅管理员可见。
