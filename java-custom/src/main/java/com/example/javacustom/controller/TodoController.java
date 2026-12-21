@@ -80,7 +80,7 @@ public class TodoController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "更新待办（标题、描述、状态、分类、图片、日期范围、绑定事务）")
+    @Operation(summary = "更新待办（标题、描述、状态、分类、图片、重复周期、日期范围、绑定事务）")
     public ApiResponse<BizTodo> update(HttpServletRequest request,
                                        @PathVariable Long id,
                                        @RequestBody @Valid TodoDto dto) {

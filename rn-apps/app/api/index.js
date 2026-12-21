@@ -60,6 +60,7 @@ export const todoApi = {
   list: (params) => request.get('/api/todos', { params }).then(unwrap),
   /** 新建待办 */
   create: (payload) => request.post('/api/todos', payload).then(unwrap),
+  update: (id, payload) => request.put(`/api/todos/${id}`, payload).then(unwrap),
   /** 更新待办状态：CREATED / PROCESSING / COMPLETED */
   updateStatus: (id, status) =>
     request.put(`/api/todos/${id}/status`, { status }).then(unwrap),

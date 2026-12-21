@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, TextInput, TouchableOpacity } from 'react-native';
+import { ScrollView, Text, TextInput, TouchableOpacity } from 'react-native';
 import { act, create } from 'react-test-renderer';
 import SettingsPage from '../app/components/my/SettingsPage';
 import MyPage from '../app/components/my/MyPage';
@@ -8,6 +8,7 @@ import request from '../app/utils/request';
 import { connectRealtime, stopRealtime } from '../app/utils/realtime';
 import { DEFAULT_SERVER_URL, normalizeServerUrl } from '../app/utils/serverUrl';
 import {
+  getServerHistory,
   getServerUrl,
   getStaffUsername,
   getToken,
@@ -43,6 +44,7 @@ test.each([
   expect(() => saveServerUrl(value)).toThrow();
   expect(getServerUrl()).toBe('http://192.168.5.47:8080');
   expect(getToken()).toBe('original');
+  expect(getServerHistory()).toEqual([]);
 });
 
 test('地址规范化，未更换服务器时保留登录信息', () => {
@@ -94,19 +96,111 @@ test('设置页恢复默认后点击保存，清除旧连接并返回登录页',
   const press = label =>
     tree.root
       .findAllByType(TouchableOpacity)
-      .find(button => button.findByType(Text).props.children === label)
+      .find(button => button.findAllByType(Text).some(t => t.props.children === label))
       .props.onPress();
   expect(input().value).toBe('http://localhost:9999');
   await act(async () => press('恢复默认'));
   expect(input().value).toBe(DEFAULT_SERVER_URL);
   expect(getServerUrl()).toBe('http://localhost:9999');
-  await act(async () => press('保存并重新登录'));
+  await act(async () => press('切换并重新登录'));
   expect(getServerUrl()).toBe(DEFAULT_SERVER_URL);
   expect(getToken()).toBeNull();
   expect(navigation.reset).toHaveBeenCalledWith({
     index: 0,
     routes: [{ name: 'LoginPage' }],
   });
+  await act(async () => tree.unmount());
+});
+
+test('升级后保留原有地址，重复切换按最近使用排序，最多显示十条', () => {
+  const a = 'https://a.example.org';
+  const b = 'https://b.example.org';
+  storage.set('server_url', a);
+  saveServerUrl(b);
+  expect(getServerHistory()).toEqual([a]);
+  saveServerUrl('https://A.example.org/');
+  expect(getServerHistory()).toEqual([b]);
+  saveServerUrl(DEFAULT_SERVER_URL);
+  expect(getServerHistory()).toEqual([a, b]);
+  for (let i = 0; i < 12; i++) saveServerUrl(`http://localhost:${8000 + i}`);
+  expect(getServerHistory()).toEqual(
+    Array.from({ length: 10 }, (_, i) => `http://localhost:${8010 - i}`),
+  );
+});
+
+test('历史记录异常时仍能切换，历史地址不能含凭证', () => {
+  storage.set('server_url_history', '{');
+  expect(getServerHistory()).toEqual([]);
+  storage.set('server_url_history', JSON.stringify([false, 'https://user:pass@example.org']));
+  saveServerUrl('http://localhost:8081');
+  expect(getServerHistory()).toEqual([DEFAULT_SERVER_URL]);
+});
+
+test('可以提前添加多个地址，重开后点选，确认切换前保留原登录', async () => {
+  const navigation = { reset: jest.fn() };
+  const a = 'https://one.example.org';
+  const b = 'http://localhost:8090';
+  setToken('active');
+  let tree;
+  const open = () => act(async () => {
+    tree = create(<SettingsPage navigation={navigation} />);
+  });
+  const press = label => act(async () => {
+    tree.root.findByProps({ accessibilityLabel: label }).props.onPress();
+  });
+  await open();
+  for (const url of [a, b]) {
+    await act(async () => tree.root.findByType(TextInput).props.onChangeText(url + '/'));
+    await press('添加到地址列表');
+  }
+  expect(getServerHistory()).toEqual([b, a]);
+  const addressList = tree.root.findAllByType(ScrollView)
+    .find(view => view.findAllByProps({ accessibilityLabel: `选择地址 ${b}` }).length);
+  expect(addressList.findAllByType(TextInput)).toHaveLength(0);
+  expect(addressList.findAllByType(Text).some(t => t.props.children === '切换并重新登录')).toBe(false);
+  expect(navigation.reset).not.toHaveBeenCalled();
+  await act(async () => tree.unmount());
+  await open();
+  await press(`选择地址 ${a}`);
+  expect(tree.root.findByProps({ accessibilityLabel: `选择地址 ${a}` }).props.accessibilityState.checked).toBe(true);
+  expect(getServerUrl()).toBe(DEFAULT_SERVER_URL);
+  expect(getToken()).toBe('active');
+  await act(async () => tree.unmount());
+});
+
+test('历史地址点选只回填，确认才切换，重新进入设置可删除旧地址', async () => {
+  const a = 'https://one.example.org';
+  const b = 'https://two.example.org';
+  saveServerUrl(a);
+  saveServerUrl(b);
+  setToken('active');
+  const navigation = { reset: jest.fn() };
+  let tree;
+  const open = () => act(async () => {
+    tree = create(<SettingsPage navigation={navigation} />);
+  });
+  const press = label => act(async () => {
+    tree.root.findByProps({ accessibilityLabel: label }).props.onPress();
+  });
+  await open();
+  await press(`选择地址 ${a}`);
+  expect(tree.root.findByType(TextInput).props.value).toBe(a);
+  expect(getServerUrl()).toBe(b);
+  expect(getToken()).toBe('active');
+  await act(async () => {
+    tree.root.findAllByType(TouchableOpacity)
+      .find(button => button.findAllByType(Text).some(t => t.props.children === '切换并重新登录'))
+      .props.onPress();
+  });
+  expect(getServerUrl()).toBe(a);
+  expect(getToken()).toBeNull();
+  expect(getServerHistory()[0]).toBe(b);
+  await act(async () => tree.unmount());
+  await open();
+  expect(tree.root.findByType(TextInput).props.value).toBe(a);
+  await press(`删除历史地址 ${b}`);
+  expect(getServerHistory()).not.toContain(b);
+  expect(getServerUrl()).toBe(a);
   await act(async () => tree.unmount());
 });
 

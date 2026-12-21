@@ -10,6 +10,10 @@ const router = createRouter({
       children: [
         {
           path: '',
+          redirect: { name: 'situation' },
+        },
+        {
+          path: 'dashboard',
           name: 'dashboard',
           component: () => import('../views/DashboardView.vue'),
           meta: { title: '工作台' },
@@ -235,10 +239,7 @@ router.beforeEach((to) => {
   }
   const userType = localStorage.getItem('admin_user_type') || 'ADMIN'
   if (to.name === 'login' && hasToken) {
-    if (userType === 'STAFF') {
-      return firstStaffMenuPath() || { name: 'no-menu-access' }
-    }
-    return { name: 'dashboard' }
+    return '/'
   }
   if (hasToken && userType === 'STAFF' && to.name !== 'no-menu-access') {
     const paths = staffMenuPaths()

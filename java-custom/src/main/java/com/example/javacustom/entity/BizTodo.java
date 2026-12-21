@@ -41,6 +41,9 @@ public class BizTodo {
     @TableField("status")
     private String status;
 
+    @TableField("repeat_type")
+    private String repeatType;
+
     /**
      * 分类，取自字典 todo_category 的数组项。
      */

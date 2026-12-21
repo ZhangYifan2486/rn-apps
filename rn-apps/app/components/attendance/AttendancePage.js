@@ -4,11 +4,11 @@
  *  - 考勤 / 加班 / 出差 / 请假 记录分页查询
  *  - 支持补卡、加班、出差、请假申请（职员提交自动归属本人）
  */
+import FormDrawer from '../common/FormDrawer';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
     ActivityIndicator,
     Alert,
-    Modal,
     PermissionsAndroid,
     Platform,
     RefreshControl,
@@ -20,6 +20,7 @@ import {
     View,
 } from 'react-native';
 import Geolocation from '@react-native-community/geolocation';
+import DateTimeField from '../common/DateTimeField';
 import {employeeApi} from '../../api';
 
 
@@ -547,18 +548,7 @@ export default function AttendancePage() {
 
     return (
         <View style={styles.container}>
-            <ScrollView
-                style={styles.scroll}
-                contentContainerStyle={styles.content}
-                showsVerticalScrollIndicator={false}
-                refreshControl={
-                    <RefreshControl
-                        refreshing={refreshing}
-                        onRefresh={() => fetchAll(true)}
-                        title="正在刷新"
-                    />
-                }
-            >
+            <View style={styles.fixedHeader}>
                 {/* 考勤概览 */}
                 <View style={styles.overviewCard}>
                     <Text style={styles.overviewTitle}>我的记录概览</Text>
@@ -628,6 +618,20 @@ export default function AttendancePage() {
                     <Text style={styles.applyButtonText}>＋ 发起申请</Text>
                 </TouchableOpacity>
 
+            </View>
+            <ScrollView
+                key={tab}
+                style={styles.scroll}
+                contentContainerStyle={styles.content}
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => fetchAll(true)}
+                        title="正在刷新"
+                    />
+                }
+            >
                 {loading ? (
                     <View style={styles.loadingBox}>
                         <ActivityIndicator color="#4f6ef7" />
@@ -665,339 +669,284 @@ export default function AttendancePage() {
                 )}
             </TouchableOpacity>
 
-            {/* 发起申请弹窗 */}
-            <Modal
+            {/* 考勤申请抽屉 */}
+            <FormDrawer
                 visible={modalVisible}
-                transparent
-                animationType="fade"
-                onRequestClose={closeApplyModal}
+                title="发起申请"
+                subtitle="选择申请类型并填写信息"
+                error={formError}
+                submitting={submitting}
+                onClose={closeApplyModal}
+                onSubmit={handleSubmit}
+                submitLabel="提交申请"
             >
-                <View style={styles.modalMask}>
-                    <View style={styles.modalCard}>
-                        <ScrollView
-                            keyboardShouldPersistTaps="handled"
-                            showsVerticalScrollIndicator={false}
-                        >
-                            <Text style={styles.modalTitle}>发起申请</Text>
-                            <Text style={styles.modalSubtitle}>选择申请类型并填写信息</Text>
-
-                            <Text style={styles.fieldLabel}>申请类型</Text>
-                            <View style={styles.applyTypeRow}>
-                                {APPLY_TYPES.map(item => {
-                                    const active = form.type === item.key;
-                                    return (
-                                        <TouchableOpacity
-                                            key={item.key}
-                                            style={[
-                                                styles.applyTypeChip,
-                                                active && styles.applyTypeChipActive,
-                                            ]}
-                                            onPress={() =>
-                                                setForm(prev => ({...prev, type: item.key}))
-                                            }
-                                            activeOpacity={0.8}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.applyTypeChipText,
-                                                    active && styles.applyTypeChipTextActive,
-                                                ]}
-                                            >
-                                                {item.icon} {item.label}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </View>
-
-                            {form.type === 'attendance' ? (
-                                <>
-                                    <Text style={styles.fieldLabel}>补卡日期（YYYY-MM-DD）</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={form.date}
-                                        onChangeText={value =>
-                                            setForm(prev => ({...prev, date: value}))
-                                        }
-                                        placeholder="2026-01-01"
-                                        placeholderTextColor="#94a3b8"
-                                    />
-                                    <View style={styles.clockRow}>
-                                        <View style={styles.clockCol}>
-                                            <Text style={styles.fieldLabel}>上班打卡（HH:mm）</Text>
-                                            <TextInput
-                                                style={styles.input}
-                                                value={form.checkInTime}
-                                                onChangeText={value =>
-                                                    setForm(prev => ({...prev, checkInTime: value}))
-                                                }
-                                                placeholder="08:00"
-                                                placeholderTextColor="#94a3b8"
-                                            />
-                                        </View>
-                                        <View style={styles.clockColLast}>
-                                            <Text style={styles.fieldLabel}>下班打卡（HH:mm）</Text>
-                                            <TextInput
-                                                style={styles.input}
-                                                value={form.checkOutTime}
-                                                onChangeText={value =>
-                                                    setForm(prev => ({...prev, checkOutTime: value}))
-                                                }
-                                                placeholder="17:00"
-                                                placeholderTextColor="#94a3b8"
-                                            />
-                                        </View>
-                                    </View>
-                                    <Text style={styles.fieldLabel}>补卡说明</Text>
-                                    <TextInput
-                                        style={[styles.input, styles.inputMultiline]}
-                                        value={form.reason}
-                                        onChangeText={value =>
-                                            setForm(prev => ({...prev, reason: value}))
-                                        }
-                                        placeholder="请填写补卡说明（可选）"
-                                        placeholderTextColor="#94a3b8"
-                                        multiline
-                                    />
-                                </>
-                            ) : null}
-
-                            {form.type === 'overtime' ? (
-                                <>
-                                    <Text style={styles.fieldLabel}>加班日期（YYYY-MM-DD）</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={form.date}
-                                        onChangeText={value =>
-                                            setForm(prev => ({...prev, date: value}))
-                                        }
-                                        placeholder="2026-01-01"
-                                        placeholderTextColor="#94a3b8"
-                                    />
-                                    <View style={styles.clockRow}>
-                                        <View style={styles.clockCol}>
-                                            <Text style={styles.fieldLabel}>开始时间（HH:mm）</Text>
-                                            <TextInput
-                                                style={styles.input}
-                                                value={form.startClock}
-                                                onChangeText={value =>
-                                                    setForm(prev => ({...prev, startClock: value}))
-                                                }
-                                                placeholder="18:00"
-                                                placeholderTextColor="#94a3b8"
-                                            />
-                                        </View>
-                                        <View style={styles.clockColLast}>
-                                            <Text style={styles.fieldLabel}>结束时间（HH:mm）</Text>
-                                            <TextInput
-                                                style={styles.input}
-                                                value={form.endClock}
-                                                onChangeText={value =>
-                                                    setForm(prev => ({...prev, endClock: value}))
-                                                }
-                                                placeholder="20:00"
-                                                placeholderTextColor="#94a3b8"
-                                            />
-                                        </View>
-                                    </View>
-                                    <Text style={styles.fieldLabel}>加班事由</Text>
-                                    <TextInput
-                                        style={[styles.input, styles.inputMultiline]}
-                                        value={form.reason}
-                                        onChangeText={value =>
-                                            setForm(prev => ({...prev, reason: value}))
-                                        }
-                                        placeholder="请填写加班事由（可选）"
-                                        placeholderTextColor="#94a3b8"
-                                        multiline
-                                    />
-                                </>
-                            ) : null}
-
-                            {form.type === 'trip' ? (
-                                <>
-                                    <Text style={styles.fieldLabel}>出差目的地</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={form.destination}
-                                        onChangeText={value =>
-                                            setForm(prev => ({...prev, destination: value}))
-                                        }
-                                        placeholder="请输入目的地"
-                                        placeholderTextColor="#94a3b8"
-                                    />
-                                    <View style={styles.clockRow}>
-                                        <View style={styles.clockCol}>
-                                            <Text style={styles.fieldLabel}>开始日期</Text>
-                                            <TextInput
-                                                style={styles.input}
-                                                value={form.date}
-                                                onChangeText={value =>
-                                                    setForm(prev => ({...prev, date: value}))
-                                                }
-                                                placeholder="2026-01-01"
-                                                placeholderTextColor="#94a3b8"
-                                            />
-                                        </View>
-                                        <View style={styles.clockColLast}>
-                                            <Text style={styles.fieldLabel}>结束日期</Text>
-                                            <TextInput
-                                                style={styles.input}
-                                                value={form.endDate}
-                                                onChangeText={value =>
-                                                    setForm(prev => ({...prev, endDate: value}))
-                                                }
-                                                placeholder="2026-01-02"
-                                                placeholderTextColor="#94a3b8"
-                                            />
-                                        </View>
-                                    </View>
-                                    <Text style={styles.fieldLabel}>出差事由</Text>
-                                    <TextInput
-                                        style={[styles.input, styles.inputMultiline]}
-                                        value={form.reason}
-                                        onChangeText={value =>
-                                            setForm(prev => ({...prev, reason: value}))
-                                        }
-                                        placeholder="请填写出差事由（可选）"
-                                        placeholderTextColor="#94a3b8"
-                                        multiline
-                                    />
-                                </>
-                            ) : null}
-
-                            {form.type === 'leave' ? (
-                                <>
-                                    <Text style={styles.fieldLabel}>请假类型</Text>
-                                    <View style={styles.leaveTypeRow}>
-                                        {LEAVE_TYPES.map(item => {
-                                            const active = form.leaveType === item;
-                                            return (
-                                                <TouchableOpacity
-                                                    key={item}
-                                                    style={[
-                                                        styles.leaveTypeChip,
-                                                        active && styles.leaveTypeChipActive,
-                                                    ]}
-                                                    onPress={() =>
-                                                        setForm(prev => ({...prev, leaveType: item}))
-                                                    }
-                                                    activeOpacity={0.8}
-                                                >
-                                                    <Text
-                                                        style={[
-                                                            styles.leaveTypeChipText,
-                                                            active && styles.leaveTypeChipTextActive,
-                                                        ]}
-                                                    >
-                                                        {item}
-                                                    </Text>
-                                                </TouchableOpacity>
-                                            );
-                                        })}
-                                    </View>
-                                    <View style={styles.clockRow}>
-                                        <View style={styles.clockCol}>
-                                            <Text style={styles.fieldLabel}>开始日期</Text>
-                                            <TextInput
-                                                style={styles.input}
-                                                value={form.date}
-                                                onChangeText={value =>
-                                                    setForm(prev => ({...prev, date: value}))
-                                                }
-                                                placeholder="2026-01-01"
-                                                placeholderTextColor="#94a3b8"
-                                            />
-                                        </View>
-                                        <View style={styles.clockColLast}>
-                                            <Text style={styles.fieldLabel}>开始时间</Text>
-                                            <TextInput
-                                                style={styles.input}
-                                                value={form.startClock}
-                                                onChangeText={value =>
-                                                    setForm(prev => ({...prev, startClock: value}))
-                                                }
-                                                placeholder="09:00"
-                                                placeholderTextColor="#94a3b8"
-                                            />
-                                        </View>
-                                    </View>
-                                    <View style={styles.clockRow}>
-                                        <View style={styles.clockCol}>
-                                            <Text style={styles.fieldLabel}>结束日期</Text>
-                                            <TextInput
-                                                style={styles.input}
-                                                value={form.endDate}
-                                                onChangeText={value =>
-                                                    setForm(prev => ({...prev, endDate: value}))
-                                                }
-                                                placeholder="2026-01-01"
-                                                placeholderTextColor="#94a3b8"
-                                            />
-                                        </View>
-                                        <View style={styles.clockColLast}>
-                                            <Text style={styles.fieldLabel}>结束时间</Text>
-                                            <TextInput
-                                                style={styles.input}
-                                                value={form.endClock}
-                                                onChangeText={value =>
-                                                    setForm(prev => ({...prev, endClock: value}))
-                                                }
-                                                placeholder="18:00"
-                                                placeholderTextColor="#94a3b8"
-                                            />
-                                        </View>
-                                    </View>
-                                    <Text style={styles.fieldLabel}>请假事由</Text>
-                                    <TextInput
-                                        style={[styles.input, styles.inputMultiline]}
-                                        value={form.reason}
-                                        onChangeText={value =>
-                                            setForm(prev => ({...prev, reason: value}))
-                                        }
-                                        placeholder="请填写请假事由（可选）"
-                                        placeholderTextColor="#94a3b8"
-                                        multiline
-                                    />
-                                </>
-                            ) : null}
-
-                            {formError ? (
-                                <View style={[styles.errorBox, {marginTop: 12, marginBottom: 0}]}>
-                                    <Text style={styles.errorText}>{formError}</Text>
-                                </View>
-                            ) : null}
-
-                            <View style={styles.modalActionRow}>
-                                <TouchableOpacity
-                                    style={[styles.modalButton, styles.modalCancel]}
-                                    onPress={closeApplyModal}
-                                    disabled={submitting}
-                                    activeOpacity={0.8}
-                                >
-                                    <Text style={styles.modalCancelText}>取消</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity
+                <Text style={styles.fieldLabel}>申请类型</Text>
+                <View style={styles.applyTypeRow}>
+                    {APPLY_TYPES.map(item => {
+                        const active = form.type === item.key;
+                        return (
+                            <TouchableOpacity
+                                key={item.key}
+                                style={[
+                                    styles.applyTypeChip,
+                                    active && styles.applyTypeChipActive,
+                                ]}
+                                onPress={() =>
+                                    setForm(prev => ({...prev, type: item.key}))
+                                }
+                                activeOpacity={0.8}
+                            >
+                                <Text
                                     style={[
-                                        styles.modalButton,
-                                        styles.modalConfirm,
-                                        submitting && {opacity: 0.65},
+                                        styles.applyTypeChipText,
+                                        active && styles.applyTypeChipTextActive,
                                     ]}
-                                    onPress={handleSubmit}
-                                    disabled={submitting}
-                                    activeOpacity={0.85}
                                 >
-                                    {submitting ? (
-                                        <ActivityIndicator size="small" color="#ffffff" />
-                                    ) : (
-                                        <Text style={styles.modalConfirmText}>提交申请</Text>
-                                    )}
-                                </TouchableOpacity>
-                            </View>
-                        </ScrollView>
-                    </View>
+                                    {item.icon} {item.label}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
                 </View>
-            </Modal>
+
+                {form.type === 'attendance' ? (
+                    <>
+                        <Text style={styles.fieldLabel}>补卡日期</Text>
+                        <DateTimeField
+                            label="补卡日期"
+                            value={form.date}
+                            disabled={submitting}
+                            onChange={value => setForm(prev => ({
+                                ...prev, date: value,
+                                endDate: prev.endDate < value ? value : prev.endDate,
+                            }))}
+                        />
+                        <View style={styles.clockRow}>
+                            <View style={styles.clockCol}>
+                                <Text style={styles.fieldLabel}>上班打卡</Text>
+                                <DateTimeField
+                                    label="上班打卡"
+                                    value={form.checkInTime}
+                                    disabled={submitting}
+                                    mode="time"
+                                    clearable
+                                    onChange={value => setForm(prev => ({...prev, checkInTime: value}))}
+                                />
+                            </View>
+                            <View style={styles.clockColLast}>
+                                <Text style={styles.fieldLabel}>下班打卡</Text>
+                                <DateTimeField
+                                    label="下班打卡"
+                                    value={form.checkOutTime}
+                                    disabled={submitting}
+                                    mode="time"
+                                    clearable
+                                    onChange={value => setForm(prev => ({...prev, checkOutTime: value}))}
+                                />
+                            </View>
+                        </View>
+                        <Text style={styles.fieldLabel}>补卡说明</Text>
+                        <TextInput
+                            style={[styles.input, styles.inputMultiline]}
+                            value={form.reason}
+                            onChangeText={value =>
+                                setForm(prev => ({...prev, reason: value}))
+                            }
+                            placeholder="请填写补卡说明（可选）"
+                            placeholderTextColor="#94a3b8"
+                            multiline
+                        />
+                    </>
+                ) : null}
+
+                {form.type === 'overtime' ? (
+                    <>
+                        <Text style={styles.fieldLabel}>加班日期</Text>
+                        <DateTimeField
+                            label="加班日期"
+                            value={form.date}
+                            disabled={submitting}
+                            onChange={value => setForm(prev => ({
+                                ...prev, date: value,
+                                endDate: prev.endDate < value ? value : prev.endDate,
+                            }))}
+                        />
+                        <View style={styles.clockRow}>
+                            <View style={styles.clockCol}>
+                                <Text style={styles.fieldLabel}>开始时间</Text>
+                                <DateTimeField
+                                    label="开始时间"
+                                    value={form.startClock}
+                                    disabled={submitting}
+                                    mode="time"
+                                    onChange={value => setForm(prev => ({...prev, startClock: value}))}
+                                />
+                            </View>
+                            <View style={styles.clockColLast}>
+                                <Text style={styles.fieldLabel}>结束时间</Text>
+                                <DateTimeField
+                                    label="结束时间"
+                                    value={form.endClock}
+                                    disabled={submitting}
+                                    mode="time"
+                                    onChange={value => setForm(prev => ({...prev, endClock: value}))}
+                                />
+                            </View>
+                        </View>
+                        <Text style={styles.fieldLabel}>加班事由</Text>
+                        <TextInput
+                            style={[styles.input, styles.inputMultiline]}
+                            value={form.reason}
+                            onChangeText={value =>
+                                setForm(prev => ({...prev, reason: value}))
+                            }
+                            placeholder="请填写加班事由（可选）"
+                            placeholderTextColor="#94a3b8"
+                            multiline
+                        />
+                    </>
+                ) : null}
+
+                {form.type === 'trip' ? (
+                    <>
+                        <Text style={styles.fieldLabel}>出差目的地</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={form.destination}
+                            onChangeText={value =>
+                                setForm(prev => ({...prev, destination: value}))
+                            }
+                            placeholder="请输入目的地"
+                            placeholderTextColor="#94a3b8"
+                        />
+                        <View style={styles.clockRow}>
+                            <View style={styles.clockCol}>
+                                <Text style={styles.fieldLabel}>开始日期</Text>
+                                <DateTimeField
+                                    label="开始日期"
+                                    value={form.date}
+                                    disabled={submitting}
+                                    onChange={value => setForm(prev => ({
+                                        ...prev, date: value,
+                                        endDate: prev.endDate < value ? value : prev.endDate,
+                                    }))}
+                                />
+                            </View>
+                            <View style={styles.clockColLast}>
+                                <Text style={styles.fieldLabel}>结束日期</Text>
+                                <DateTimeField
+                                    label="结束日期"
+                                    value={form.endDate}
+                                    disabled={submitting}
+                                    minimumDate={form.date}
+                                    onChange={value => setForm(prev => ({...prev, endDate: value}))}
+                                />
+                            </View>
+                        </View>
+                        <Text style={styles.fieldLabel}>出差事由</Text>
+                        <TextInput
+                            style={[styles.input, styles.inputMultiline]}
+                            value={form.reason}
+                            onChangeText={value =>
+                                setForm(prev => ({...prev, reason: value}))
+                            }
+                            placeholder="请填写出差事由（可选）"
+                            placeholderTextColor="#94a3b8"
+                            multiline
+                        />
+                    </>
+                ) : null}
+
+                {form.type === 'leave' ? (
+                    <>
+                        <Text style={styles.fieldLabel}>请假类型</Text>
+                        <View style={styles.leaveTypeRow}>
+                            {LEAVE_TYPES.map(item => {
+                                const active = form.leaveType === item;
+                                return (
+                                    <TouchableOpacity
+                                        key={item}
+                                        style={[
+                                            styles.leaveTypeChip,
+                                            active && styles.leaveTypeChipActive,
+                                        ]}
+                                        onPress={() =>
+                                            setForm(prev => ({...prev, leaveType: item}))
+                                        }
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.leaveTypeChipText,
+                                                active && styles.leaveTypeChipTextActive,
+                                            ]}
+                                        >
+                                            {item}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                        <View style={styles.clockRow}>
+                            <View style={styles.clockCol}>
+                                <Text style={styles.fieldLabel}>开始日期</Text>
+                                <DateTimeField
+                                    label="开始日期"
+                                    value={form.date}
+                                    disabled={submitting}
+                                    onChange={value => setForm(prev => ({
+                                        ...prev, date: value,
+                                        endDate: prev.endDate < value ? value : prev.endDate,
+                                    }))}
+                                />
+                            </View>
+                            <View style={styles.clockColLast}>
+                                <Text style={styles.fieldLabel}>开始时间</Text>
+                                <DateTimeField
+                                    label="开始时间"
+                                    value={form.startClock}
+                                    disabled={submitting}
+                                    mode="time"
+                                    onChange={value => setForm(prev => ({...prev, startClock: value}))}
+                                />
+                            </View>
+                        </View>
+                        <View style={styles.clockRow}>
+                            <View style={styles.clockCol}>
+                                <Text style={styles.fieldLabel}>结束日期</Text>
+                                <DateTimeField
+                                    label="结束日期"
+                                    value={form.endDate}
+                                    disabled={submitting}
+                                    minimumDate={form.date}
+                                    onChange={value => setForm(prev => ({...prev, endDate: value}))}
+                                />
+                            </View>
+                            <View style={styles.clockColLast}>
+                                <Text style={styles.fieldLabel}>结束时间</Text>
+                                <DateTimeField
+                                    label="结束时间"
+                                    value={form.endClock}
+                                    disabled={submitting}
+                                    mode="time"
+                                    onChange={value => setForm(prev => ({...prev, endClock: value}))}
+                                />
+                            </View>
+                        </View>
+                        <Text style={styles.fieldLabel}>请假事由</Text>
+                        <TextInput
+                            style={[styles.input, styles.inputMultiline]}
+                            value={form.reason}
+                            onChangeText={value =>
+                                setForm(prev => ({...prev, reason: value}))
+                            }
+                            placeholder="请填写请假事由（可选）"
+                            placeholderTextColor="#94a3b8"
+                            multiline
+                        />
+                    </>
+                ) : null}
+            </FormDrawer>
         </View>
     );
 }
@@ -1010,9 +959,12 @@ const styles = StyleSheet.create({
     scroll: {
         flex: 1,
     },
-    content: {
+    fixedHeader: {
         paddingHorizontal: 12,
         paddingTop: 10,
+    },
+    content: {
+        paddingHorizontal: 12,
         paddingBottom: 96,
     },
     punchButton: {
@@ -1258,32 +1210,6 @@ const styles = StyleSheet.create({
         color: '#94a3b8',
         textAlign: 'center',
     },
-    modalMask: {
-        flex: 1,
-        backgroundColor: 'rgba(15, 23, 42, 0.45)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 22,
-        paddingVertical: 40,
-    },
-    modalCard: {
-        width: '100%',
-        maxWidth: 420,
-        maxHeight: '100%',
-        backgroundColor: '#ffffff',
-        borderRadius: 18,
-        padding: 20,
-    },
-    modalTitle: {
-        fontSize: 17,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    modalSubtitle: {
-        marginTop: 4,
-        fontSize: 12,
-        color: '#64748b',
-    },
     fieldLabel: {
         marginTop: 14,
         marginBottom: 6,
@@ -1369,34 +1295,5 @@ const styles = StyleSheet.create({
         height: 72,
         paddingTop: 10,
         textAlignVertical: 'top',
-    },
-    modalActionRow: {
-        flexDirection: 'row',
-        marginTop: 20,
-        marginBottom: 4,
-    },
-    modalButton: {
-        flex: 1,
-        height: 44,
-        borderRadius: 11,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    modalCancel: {
-        backgroundColor: '#f1f5f9',
-        marginRight: 10,
-    },
-    modalConfirm: {
-        backgroundColor: '#4f6ef7',
-    },
-    modalCancelText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    modalConfirmText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#ffffff',
     },
 });

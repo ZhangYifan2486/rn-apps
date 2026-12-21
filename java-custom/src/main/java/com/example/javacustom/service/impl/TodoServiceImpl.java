@@ -17,6 +17,7 @@ import com.example.javacustom.mapper.ProjectTaskMapper;
 import com.example.javacustom.service.ProjectTaskService;
 import com.example.javacustom.service.SysDictService;
 import com.example.javacustom.service.TodoService;
+import com.example.javacustom.service.TodoPeriod;
 import com.example.javacustom.support.ApiResponse;
 import com.example.javacustom.support.BusinessException;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -142,6 +144,7 @@ public class TodoServiceImpl extends ServiceImpl<BizTodoMapper, BizTodo> impleme
                 .set(BizTodo::getStatus, todo.getStatus())
                 .set(BizTodo::getCategory, todo.getCategory())
                 .set(BizTodo::getImageUrl, todo.getImageUrl())
+                .set(BizTodo::getRepeatType, todo.getRepeatType())
                 .set(BizTodo::getStartDate, todo.getStartDate())
                 .set(BizTodo::getEndDate, todo.getEndDate())
                 .set(BizTodo::getTaskId, todo.getTaskId())
@@ -237,10 +240,8 @@ public class TodoServiceImpl extends ServiceImpl<BizTodoMapper, BizTodo> impleme
         if (category != null && category.length() > 100) {
             throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "待办分类不能超过 100 个字符");
         }
-        if (dto.getStartDate() != null && dto.getEndDate() != null
-                && dto.getEndDate().isBefore(dto.getStartDate())) {
-            throw new BusinessException(ApiResponse.CODE_BAD_REQUEST, "结束日期不能早于开始日期");
-        }
+        TodoPeriod period = TodoPeriod.resolve(dto.getRepeatType(), todo.getRepeatType());
+        TodoPeriod.Range range = period.range(LocalDate.now(), dto.getStartDate(), dto.getEndDate());
         Long taskId = dto.getTaskId();
         if (taskId != null) {
             validateBindableTask(taskId, username, userType);
@@ -249,8 +250,9 @@ public class TodoServiceImpl extends ServiceImpl<BizTodoMapper, BizTodo> impleme
         todo.setDescription(description);
         todo.setCategory(category);
         todo.setImageUrl(normalizeImageUrl(dto.getImageUrl()));
-        todo.setStartDate(dto.getStartDate());
-        todo.setEndDate(dto.getEndDate());
+        todo.setRepeatType(period.name());
+        todo.setStartDate(range.start());
+        todo.setEndDate(range.end());
         todo.setTaskId(taskId);
     }
 

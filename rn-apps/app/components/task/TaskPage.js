@@ -4,9 +4,11 @@
  *  - 待办：对接 /api/todos，可新建、开始办理、完成、重新打开
  *  - 事务：对接当前项目 /api/projects/current 与项目事务列表，可新建、派生、更新状态
  */
+import FormDrawer from '../common/FormDrawer';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
     ActivityIndicator,
+    AppState,
     Modal,
     RefreshControl,
     ScrollView,
@@ -16,6 +18,8 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import DateTimeField from '../common/DateTimeField';
+import {periods, periodRange, todayText, todoPayload} from './todoPeriod';
 import {projectApi, todoApi} from '../../api';
 
 const TODO_STATUS = {
@@ -70,11 +74,13 @@ const flattenTasks = (nodes, depth = 0, acc = []) => {
     return acc;
 };
 
-const todayText = () => {
-    const d = new Date();
-    const pad = n => (n < 10 ? `0${n}` : `${n}`);
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+function changeDates(setForm, key, value) {
+    setForm(prev => ({
+        ...prev,
+        [key]: value,
+        ...(key === 'startDate' && prev.endDate && prev.endDate < value ? {endDate: value} : {}),
+    }));
+}
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -98,9 +104,11 @@ export default function TaskPage() {
 
     const [modalVisible, setModalVisible] = useState(false);
     const [submitting, setSubmitting] = useState(false);
-    const [formTitle, setFormTitle] = useState('');
-    const [formDesc, setFormDesc] = useState('');
-    const [formCategory, setFormCategory] = useState('');
+    const [editing, setEditing] = useState(null);
+    const [form, setForm] = useState({});
+    const [formError, setFormError] = useState('');
+    const [today, setToday] = useState(todayText);
+    const setField = (key, value) => setForm(prev => ({...prev, [key]: value}));
 
     // 新建事务
     const [staffList, setStaffList] = useState([]);
@@ -236,41 +244,61 @@ export default function TaskPage() {
         }
     };
 
-    const openCreateModal = () => {
-        setFormTitle('');
-        setFormDesc('');
-        setFormCategory('');
-        setError('');
+    useEffect(() => {
+        let lastDay = todayText();
+        const checkDay = () => {
+            const day = todayText();
+            if (lastDay !== day) {
+                lastDay = day;
+                setToday(day);
+                fetchAll(true);
+            }
+        };
+        const timer = setInterval(checkDay, 30000);
+        const subscription = AppState.addEventListener('change', state => {
+            if (state === 'active') {
+                checkDay();
+            }
+        });
+        return () => {
+            clearInterval(timer);
+            subscription.remove();
+        };
+    }, [fetchAll]);
+
+    const openTodo = (item = null) => {
+        setEditing(item);
+        setToday(todayText());
+        setForm({
+            title: item?.title || '',
+            description: item?.description || '',
+            category: item?.category || '',
+            repeatType: item?.repeatType || 'ONCE',
+            startDate: item?.startDate || '',
+            endDate: item?.endDate || '',
+        });
+        setFormError('');
         setModalVisible(true);
     };
 
-    const handleCreateTodo = async () => {
-        const title = formTitle.trim();
-        if (!title) {
-            setError('请填写待办标题');
-            return;
-        }
-        setSubmitting(true);
-        setError('');
+    const saveTodo = async () => {
+        setFormError('');
         try {
-            const payload = {title};
-            if (formDesc.trim()) {
-                payload.description = formDesc.trim();
-            }
-            if (formCategory.trim()) {
-                payload.category = formCategory.trim();
-            }
-            const created = await todoApi.create(payload);
+            const payload = todoPayload(form, editing, todayText());
+            setSubmitting(true);
+            const saved = editing
+                ? await todoApi.update(editing.id, payload)
+                : await todoApi.create(payload);
             setModalVisible(false);
-            flashNotice(`待办「${title}」已创建`);
-            if (created && created.id) {
-                setTodos(prev => [created, ...prev]);
+            flashNotice(`待办「${payload.title}」已${editing ? '更新' : '创建'}`);
+            if (saved?.id) {
+                setTodos(prev => [saved, ...prev.filter(item => item.id !== saved.id)]);
             } else {
                 fetchAll(true);
             }
             setTab('todo');
         } catch (e) {
-            setError(e?.message || '创建待办失败');
+            setFormError(e?.message || '待办保存失败');
         } finally {
             setSubmitting(false);
         }
@@ -502,18 +530,7 @@ export default function TaskPage() {
 
     return (
         <View style={styles.container}>
-            <ScrollView
-                style={styles.scroll}
-                contentContainerStyle={styles.content}
-                showsVerticalScrollIndicator={false}
-                refreshControl={
-                    <RefreshControl
-                        refreshing={refreshing}
-                        onRefresh={() => fetchAll(true)}
-                        title="正在刷新"
-                    />
-                }
-            >
+            <View style={styles.fixedHeader}>
                 {/* 概览 */}
                 <View style={styles.overviewRow}>
                     <View style={styles.overviewCard}>
@@ -567,6 +584,52 @@ export default function TaskPage() {
                     </View>
                 ) : null}
 
+                {!loading && (tab === 'todo' ? (
+                    <TouchableOpacity
+                        style={styles.addButton}
+                        onPress={() => openTodo()}
+                        activeOpacity={0.85}
+                    >
+                        <Text style={styles.addButtonText}>＋ 新建待办</Text>
+                    </TouchableOpacity>
+                ) : (
+                    <View style={styles.projectCard}>
+                        <View style={styles.projectInfo}>
+                            <Text style={styles.projectName} numberOfLines={1}>
+                                {project?.name || '未选择当前项目'}
+                            </Text>
+                            <Text style={styles.projectMeta} numberOfLines={1}>
+                                {project
+                                    ? `${project.code ? `${project.code} · ` : ''}状态：${project.status || '—'}`
+                                    : '请先在后台或 Web 端选择当前项目'}
+                            </Text>
+                        </View>
+                        <TouchableOpacity
+                            style={[
+                                styles.createTaskButton,
+                                !canCreateTask && styles.createTaskButtonMuted,
+                            ]}
+                            onPress={openTaskModal}
+                            activeOpacity={0.85}
+                        >
+                            <Text style={styles.createTaskButtonText}>＋ 新建</Text>
+                        </TouchableOpacity>
+                    </View>
+                ))}
+            </View>
+            <ScrollView
+                key={tab}
+                style={styles.scroll}
+                contentContainerStyle={styles.content}
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => fetchAll(true)}
+                        title="正在刷新"
+                    />
+                }
+            >
                 {loading ? (
                     <View style={styles.loadingBox}>
                         <ActivityIndicator color="#4f6ef7" />
@@ -574,14 +637,6 @@ export default function TaskPage() {
                     </View>
                 ) : tab === 'todo' ? (
                     <>
-                        <TouchableOpacity
-                            style={styles.addButton}
-                            onPress={openCreateModal}
-                            activeOpacity={0.85}
-                        >
-                            <Text style={styles.addButtonText}>＋ 新建待办</Text>
-                        </TouchableOpacity>
-
                         {todos.length === 0 ? (
                             <View style={styles.emptyBox}>
                                 <Text style={styles.emptyIcon}>🗂️</Text>
@@ -620,6 +675,7 @@ export default function TaskPage() {
                                         ) : null}
 
                                         <View style={styles.metaRow}>
+                                            <Text style={styles.periodTag}>{periods[item.repeatType] || '一次性'}</Text>
                                             {item.category ? (
                                                 <Text style={styles.metaTag}>分类：{item.category}</Text>
                                             ) : null}
@@ -635,6 +691,13 @@ export default function TaskPage() {
 
                                         {actions.length > 0 ? (
                                             <View style={styles.actionRow}>
+                                                <TouchableOpacity
+                                                    style={styles.actionButton}
+                                                    onPress={() => openTodo(item)}
+                                                    disabled={busy}
+                                                >
+                                                    <Text style={styles.actionText}>编辑</Text>
+                                                </TouchableOpacity>
                                                 <View style={styles.actionLead} />
                                                 {actions.map(action => (
                                                     <TouchableOpacity
@@ -674,29 +737,6 @@ export default function TaskPage() {
                     </>
                 ) : (
                     <>
-                        <View style={styles.projectCard}>
-                            <View style={styles.projectInfo}>
-                                <Text style={styles.projectName} numberOfLines={1}>
-                                    {project?.name || '未选择当前项目'}
-                                </Text>
-                                <Text style={styles.projectMeta} numberOfLines={1}>
-                                    {project
-                                        ? `${project.code ? `${project.code} · ` : ''}状态：${project.status || '—'}`
-                                        : '请先在后台或 Web 端选择当前项目'}
-                                </Text>
-                            </View>
-                            <TouchableOpacity
-                                style={[
-                                    styles.createTaskButton,
-                                    !canCreateTask && styles.createTaskButtonMuted,
-                                ]}
-                                onPress={openTaskModal}
-                                activeOpacity={0.85}
-                            >
-                                <Text style={styles.createTaskButtonText}>＋ 新建</Text>
-                            </TouchableOpacity>
-                        </View>
-
                         {tasks.length === 0 ? (
                             <View style={styles.emptyBox}>
                                 <Text style={styles.emptyIcon}>📌</Text>
@@ -829,233 +869,191 @@ export default function TaskPage() {
                 <Text style={styles.footerTip}>下拉可刷新最新数据</Text>
             </ScrollView>
 
-            {/* 新建待办弹窗 */}
-            <Modal
+            {/* 新建和编辑待办 */}
+            <FormDrawer
                 visible={modalVisible}
-                transparent
-                animationType="fade"
-                onRequestClose={() => setModalVisible(false)}
+                title={editing ? '编辑待办' : '新建待办'}
+                error={formError}
+                submitting={submitting}
+                onClose={() => setModalVisible(false)}
+                onSubmit={saveTodo}
+                submitLabel={editing ? '保存' : '创建'}
             >
-                <View style={styles.modalMask}>
-                    <View style={styles.modalCard}>
-                        <Text style={styles.modalTitle}>新建待办</Text>
-                        <Text style={styles.modalSubtitle}>创建后仅本人可见，可在「待办」中跟进</Text>
+                <Text style={styles.fieldLabel}>标题</Text>
+                <TextInput
+                    style={styles.input}
+                    value={form.title}
+                    onChangeText={value => setField('title', value)}
+                    placeholder="请输入待办标题"
+                    placeholderTextColor="#94a3b8"
+                    editable={!submitting}
+                    maxLength={200}
+                />
 
-                        <Text style={styles.fieldLabel}>标题</Text>
-                        <TextInput
-                            style={styles.input}
-                            value={formTitle}
-                            onChangeText={setFormTitle}
-                            placeholder="请输入待办标题"
-                            placeholderTextColor="#94a3b8"
-                            editable={!submitting}
-                            maxLength={200}
-                        />
+                <Text style={styles.fieldLabel}>描述</Text>
+                <TextInput
+                    style={[styles.input, styles.inputMultiline]}
+                    value={form.description}
+                    onChangeText={value => setField('description', value)}
+                    placeholder="补充事项说明（可选）"
+                    placeholderTextColor="#94a3b8"
+                    multiline
+                    editable={!submitting}
+                    maxLength={5000}
+                />
 
-                        <Text style={styles.fieldLabel}>描述</Text>
-                        <TextInput
-                            style={[styles.input, styles.inputMultiline]}
-                            value={formDesc}
-                            onChangeText={setFormDesc}
-                            placeholder="补充事项说明（可选）"
-                            placeholderTextColor="#94a3b8"
-                            multiline
-                            editable={!submitting}
-                            maxLength={500}
-                        />
+                <Text style={styles.fieldLabel}>分类</Text>
+                <TextInput
+                    style={styles.input}
+                    value={form.category}
+                    onChangeText={value => setField('category', value)}
+                    placeholder="如：安全、生产（可选）"
+                    placeholderTextColor="#94a3b8"
+                    editable={!submitting}
+                    maxLength={100}
+                />
 
-                        <Text style={styles.fieldLabel}>分类</Text>
-                        <TextInput
-                            style={styles.input}
-                            value={formCategory}
-                            onChangeText={setFormCategory}
-                            placeholder="如：安全、生产（可选）"
-                            placeholderTextColor="#94a3b8"
-                            editable={!submitting}
-                            maxLength={50}
-                        />
-
-                        <View style={styles.modalActionRow}>
+                <Text style={styles.fieldLabel}>重复周期</Text>
+                <View style={styles.segment} accessibilityRole="radiogroup">
+                    {Object.entries(periods).map(([key, label]) => {
+                        const active = form.repeatType === key;
+                        return (
                             <TouchableOpacity
-                                style={[styles.modalButton, styles.modalCancel]}
-                                onPress={() => setModalVisible(false)}
+                                key={key}
+                                accessibilityRole="radio"
+                                accessibilityState={{checked: active}}
+                                style={[styles.segmentItem, styles.periodButton, active && styles.segmentItemActive]}
                                 disabled={submitting}
-                                activeOpacity={0.8}
+                                onPress={() => setField('repeatType', key)}
                             >
-                                <Text style={styles.modalCancelText}>取消</Text>
+                                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{label}</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[
-                                    styles.modalButton,
-                                    styles.modalConfirm,
-                                    submitting && styles.actionButtonDisabled,
-                                ]}
-                                onPress={handleCreateTodo}
-                                disabled={submitting}
-                                activeOpacity={0.85}
-                            >
-                                {submitting ? (
-                                    <ActivityIndicator size="small" color="#ffffff" />
-                                ) : (
-                                    <Text style={styles.modalConfirmText}>创建</Text>
-                                )}
-                            </TouchableOpacity>
-                        </View>
-                    </View>
+                        );
+                    })}
                 </View>
-            </Modal>
-
-            {/* 新建事务弹窗 */}
-            <Modal
-                visible={taskModalVisible}
-                transparent
-                animationType="fade"
-                onRequestClose={() => !taskSubmitting && setTaskModalVisible(false)}
-            >
-                <View style={styles.modalMask}>
-                    <View style={styles.modalCard}>
-                        <ScrollView
-                            keyboardShouldPersistTaps="handled"
-                            showsVerticalScrollIndicator={false}
-                        >
-                            <Text style={styles.modalTitle}>
-                                {taskForm.parentId != null ? '派生事务' : '新建事务'}
-                            </Text>
-                            <Text style={styles.modalSubtitle}>
-                                {taskForm.parentId != null
-                                    ? `基于父事务「${taskForm.parentName}」派生子事务或分支事务，负责人默认为当前登录人`
-                                    : `创建在当前项目「${project?.name || '—'}」下，负责人默认为当前登录人`}
-                            </Text>
-
-                            {taskForm.parentId != null ? (
-                                <>
-                                    <Text style={styles.fieldLabel}>派生方式</Text>
-                                    <View style={styles.relationRow}>
-                                        {RELATION_TYPES.map(item => {
-                                            const active =
-                                                taskForm.relationType === item.value;
-                                            return (
-                                                <TouchableOpacity
-                                                    key={item.value}
-                                                    style={[
-                                                        styles.relationChip,
-                                                        active &&
-                                                            styles.relationChipActive,
-                                                    ]}
-                                                    onPress={() =>
-                                                        setTaskForm(prev => ({
-                                                            ...prev,
-                                                            relationType: item.value,
-                                                        }))
-                                                    }
-                                                    disabled={taskSubmitting}
-                                                    activeOpacity={0.8}
-                                                >
-                                                    <Text
-                                                        style={[
-                                                            styles.relationChipText,
-                                                            active &&
-                                                                styles.relationChipTextActive,
-                                                        ]}
-                                                    >
-                                                        {item.label}
-                                                    </Text>
-                                                </TouchableOpacity>
-                                            );
-                                        })}
-                                    </View>
-                                </>
-                            ) : null}
-
-                            <Text style={styles.fieldLabel}>事务名称</Text>
-                            <TextInput
-                                style={styles.input}
-                                value={taskForm.name}
-                                onChangeText={value =>
-                                    setTaskForm(prev => ({...prev, name: value}))
-                                }
-                                placeholder="请输入事务名称"
-                                placeholderTextColor="#94a3b8"
-                                editable={!taskSubmitting}
-                                maxLength={200}
-                            />
-
-                            <Text style={styles.fieldLabel}>事务描述</Text>
-                            <TextInput
-                                style={[styles.input, styles.inputMultiline]}
-                                value={taskForm.description}
-                                onChangeText={value =>
-                                    setTaskForm(prev => ({...prev, description: value}))
-                                }
-                                placeholder="补充事务说明（可选）"
-                                placeholderTextColor="#94a3b8"
-                                multiline
-                                editable={!taskSubmitting}
-                                maxLength={500}
-                            />
-
-                            <Text style={styles.fieldLabel}>开始日期（YYYY-MM-DD）</Text>
-                            <TextInput
-                                style={styles.input}
-                                value={taskForm.startDate}
-                                onChangeText={value =>
-                                    setTaskForm(prev => ({...prev, startDate: value}))
-                                }
-                                placeholder="2026-01-01"
-                                placeholderTextColor="#94a3b8"
-                                editable={!taskSubmitting}
-                            />
-
-                            <Text style={styles.fieldLabel}>结束日期（YYYY-MM-DD）</Text>
-                            <TextInput
-                                style={styles.input}
-                                value={taskForm.endDate}
-                                onChangeText={value =>
-                                    setTaskForm(prev => ({...prev, endDate: value}))
-                                }
-                                placeholder="2026-01-01"
-                                placeholderTextColor="#94a3b8"
-                                editable={!taskSubmitting}
-                            />
-
-                            {taskFormError ? (
-                                <View style={[styles.errorBox, {marginTop: 12, marginBottom: 0}]}>
-                                    <Text style={styles.errorText}>{taskFormError}</Text>
-                                </View>
-                            ) : null}
-
-                            <View style={styles.modalActionRow}>
-                                <TouchableOpacity
-                                    style={[styles.modalButton, styles.modalCancel]}
-                                    onPress={() => setTaskModalVisible(false)}
-                                    disabled={taskSubmitting}
-                                    activeOpacity={0.8}
-                                >
-                                    <Text style={styles.modalCancelText}>取消</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                    style={[
-                                        styles.modalButton,
-                                        styles.modalConfirm,
-                                        taskSubmitting && styles.actionButtonDisabled,
-                                    ]}
-                                    onPress={handleCreateTask}
-                                    disabled={taskSubmitting}
-                                    activeOpacity={0.85}
-                                >
-                                    {taskSubmitting ? (
-                                        <ActivityIndicator size="small" color="#ffffff" />
-                                    ) : (
-                                        <Text style={styles.modalConfirmText}>
-                                            {taskForm.parentId != null ? '确认派生' : '创建'}
-                                        </Text>
-                                    )}
-                                </TouchableOpacity>
+                {form.repeatType === 'ONCE' ? (
+                    <View style={styles.datePair}>
+                        {['startDate', 'endDate'].map(key => (
+                            <View key={key} style={styles.dateField}>
+                                <Text style={styles.fieldLabel}>{key === 'startDate' ? '开始' : '结束'}日期（选填）</Text>
+                                <DateTimeField
+                                    label={key === 'startDate' ? '开始日期' : '结束日期'}
+                                    value={form[key]}
+                                    clearable
+                                    disabled={submitting}
+                                    minimumDate={key === 'endDate' ? form.startDate : undefined}
+                                    onChange={value => changeDates(setForm, key, value)}
+                                />
                             </View>
-                        </ScrollView>
+                        ))}
                     </View>
-                </View>
-            </Modal>
+                ) : (
+                    <View style={styles.periodPreview}>
+                        <Text style={styles.periodTag}>{periodRange(form.repeatType, today).join(' 至 ')}</Text>
+                        <Text style={styles.modalSubtitle}>
+                            {form.repeatType === 'WEEKLY' ? '每周一' : '每月 1 日'}零点更新日期，状态恢复为「已创建」
+                        </Text>
+                    </View>
+                )}
+            </FormDrawer>
+
+            {/* 新建和派生事务 */}
+            <FormDrawer
+                visible={taskModalVisible}
+                title={taskForm.parentId != null ? '派生事务' : '新建事务'}
+                subtitle={taskForm.parentId != null
+                    ? `父事务「${taskForm.parentName}」，负责人默认为当前登录人`
+                    : `当前项目「${project?.name || '—'}」，负责人默认为当前登录人`}
+                error={taskFormError}
+                submitting={taskSubmitting}
+                onClose={() => setTaskModalVisible(false)}
+                onSubmit={handleCreateTask}
+                submitLabel={taskForm.parentId != null ? '确认派生' : '创建'}
+            >
+                {taskForm.parentId != null ? (
+                    <>
+                        <Text style={styles.fieldLabel}>派生方式</Text>
+                        <View style={styles.relationRow}>
+                            {RELATION_TYPES.map(item => {
+                                const active =
+                                    taskForm.relationType === item.value;
+                                return (
+                                    <TouchableOpacity
+                                        key={item.value}
+                                        style={[
+                                            styles.relationChip,
+                                            active &&
+                                                styles.relationChipActive,
+                                        ]}
+                                        onPress={() =>
+                                            setTaskForm(prev => ({
+                                                ...prev,
+                                                relationType: item.value,
+                                            }))
+                                        }
+                                        disabled={taskSubmitting}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.relationChipText,
+                                                active &&
+                                                    styles.relationChipTextActive,
+                                            ]}
+                                        >
+                                            {item.label}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    </>
+                ) : null}
+
+                <Text style={styles.fieldLabel}>事务名称</Text>
+                <TextInput
+                    style={styles.input}
+                    value={taskForm.name}
+                    onChangeText={value =>
+                        setTaskForm(prev => ({...prev, name: value}))
+                    }
+                    placeholder="请输入事务名称"
+                    placeholderTextColor="#94a3b8"
+                    editable={!taskSubmitting}
+                    maxLength={200}
+                />
+
+                <Text style={styles.fieldLabel}>事务描述</Text>
+                <TextInput
+                    style={[styles.input, styles.inputMultiline]}
+                    value={taskForm.description}
+                    onChangeText={value =>
+                        setTaskForm(prev => ({...prev, description: value}))
+                    }
+                    placeholder="补充事务说明（可选）"
+                    placeholderTextColor="#94a3b8"
+                    multiline
+                    editable={!taskSubmitting}
+                    maxLength={500}
+                />
+
+                {['startDate', 'endDate'].map(key => {
+                    const label = key === 'startDate' ? '开始日期' : '结束日期';
+                    return (
+                        <View key={key}>
+                            <Text style={styles.fieldLabel}>{label}</Text>
+                            <DateTimeField
+                                label={label}
+                                value={taskForm[key]}
+                                clearable
+                                disabled={taskSubmitting}
+                                minimumDate={key === 'endDate' ? taskForm.startDate : undefined}
+                                onChange={value => changeDates(setTaskForm, key, value)}
+                            />
+                        </View>
+                    );
+                })}
+            </FormDrawer>
 
             {/* 查看事务详情弹窗 */}
             <Modal
@@ -1066,27 +1064,26 @@ export default function TaskPage() {
             >
                 <View style={styles.modalMask}>
                     <View style={styles.modalCard}>
-                        <ScrollView showsVerticalScrollIndicator={false}>
-                            <View style={styles.detailHeader}>
-                                <Text
-                                    style={[styles.modalTitle, {flex: 1, marginRight: 10}]}
-                                    numberOfLines={2}
+                        <View style={styles.detailHeader}>
+                            <Text
+                                style={[styles.modalTitle, {flex: 1, marginRight: 10}]}
+                                numberOfLines={2}
+                            >
+                                {detailTask?.name || '事务详情'}
+                            </Text>
+                            {detailMeta ? (
+                                <View
+                                    style={[styles.badge, {backgroundColor: detailMeta.bg}]}
                                 >
-                                    {detailTask?.name || '事务详情'}
-                                </Text>
-                                {detailMeta ? (
-                                    <View
-                                        style={[styles.badge, {backgroundColor: detailMeta.bg}]}
+                                    <Text
+                                        style={[styles.badgeText, {color: detailMeta.color}]}
                                     >
-                                        <Text
-                                            style={[styles.badgeText, {color: detailMeta.color}]}
-                                        >
-                                            {detailMeta.label}
-                                        </Text>
-                                    </View>
-                                ) : null}
-                            </View>
-
+                                        {detailMeta.label}
+                                    </Text>
+                                </View>
+                            ) : null}
+                        </View>
+                        <ScrollView showsVerticalScrollIndicator={false}>
                             {detailLoading ? (
                                 <View style={styles.detailLoadingRow}>
                                     <ActivityIndicator size="small" color="#4f6ef7" />
@@ -1191,58 +1188,58 @@ export default function TaskPage() {
                                 </>
                             ) : null}
 
-                            {detailTask && (canDeriveTask(detailTask) || detailActions.length > 0) ? (
-                                <View style={styles.actionRow}>
-                                    <View style={styles.actionLead} />
-                                    {canDeriveTask(detailTask) ? (
-                                        <TouchableOpacity
-                                            style={[styles.actionButton, styles.viewActionButton]}
-                                            onPress={() => openDeriveTaskModal(detailTask)}
-                                            activeOpacity={0.8}
-                                        >
-                                            <Text style={styles.actionText}>派生</Text>
-                                        </TouchableOpacity>
-                                    ) : null}
-                                    {detailActions.map(action => (
-                                        <TouchableOpacity
-                                            key={action.next}
-                                            style={[
-                                                styles.actionButton,
-                                                action.primary && styles.actionButtonPrimary,
-                                                detailBusy && styles.actionButtonDisabled,
-                                            ]}
-                                            onPress={() => handleTaskStatus(detailTask, action.next)}
-                                            disabled={detailBusy}
-                                            activeOpacity={0.8}
-                                        >
-                                            {detailBusy ? (
-                                                <ActivityIndicator
-                                                    size="small"
-                                                    color={action.primary ? '#ffffff' : '#4f6ef7'}
-                                                />
-                                            ) : (
-                                                <Text
-                                                    style={[
-                                                        styles.actionText,
-                                                        action.primary && styles.actionTextPrimary,
-                                                    ]}
-                                                >
-                                                    {action.label}
-                                                </Text>
-                                            )}
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
-                            ) : null}
-
-                            <TouchableOpacity
-                                style={styles.detailCloseButton}
-                                onPress={closeTaskDetail}
-                                activeOpacity={0.85}
-                            >
-                                <Text style={styles.detailCloseText}>关闭</Text>
-                            </TouchableOpacity>
                         </ScrollView>
+                        {detailTask && (canDeriveTask(detailTask) || detailActions.length > 0) ? (
+                            <View style={styles.actionRow}>
+                                <View style={styles.actionLead} />
+                                {canDeriveTask(detailTask) ? (
+                                    <TouchableOpacity
+                                        style={[styles.actionButton, styles.viewActionButton]}
+                                        onPress={() => openDeriveTaskModal(detailTask)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text style={styles.actionText}>派生</Text>
+                                    </TouchableOpacity>
+                                ) : null}
+                                {detailActions.map(action => (
+                                    <TouchableOpacity
+                                        key={action.next}
+                                        style={[
+                                            styles.actionButton,
+                                            action.primary && styles.actionButtonPrimary,
+                                            detailBusy && styles.actionButtonDisabled,
+                                        ]}
+                                        onPress={() => handleTaskStatus(detailTask, action.next)}
+                                        disabled={detailBusy}
+                                        activeOpacity={0.8}
+                                    >
+                                        {detailBusy ? (
+                                            <ActivityIndicator
+                                                size="small"
+                                                color={action.primary ? '#ffffff' : '#4f6ef7'}
+                                            />
+                                        ) : (
+                                            <Text
+                                                style={[
+                                                    styles.actionText,
+                                                    action.primary && styles.actionTextPrimary,
+                                                ]}
+                                            >
+                                                {action.label}
+                                            </Text>
+                                        )}
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                        ) : null}
+
+                        <TouchableOpacity
+                            style={styles.detailCloseButton}
+                            onPress={closeTaskDetail}
+                            activeOpacity={0.85}
+                        >
+                            <Text style={styles.detailCloseText}>关闭</Text>
+                        </TouchableOpacity>
                     </View>
                 </View>
             </Modal>
@@ -1258,9 +1255,12 @@ const styles = StyleSheet.create({
     scroll: {
         flex: 1,
     },
-    content: {
+    fixedHeader: {
         paddingHorizontal: 10,
         paddingTop: 8,
+    },
+    content: {
+        paddingHorizontal: 10,
         paddingBottom: 12,
     },
     overviewRow: {
@@ -1416,6 +1416,16 @@ const styles = StyleSheet.create({
         flexWrap: 'wrap',
         marginTop: 3,
     },
+    periodTag: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#435ed2',
+        marginRight: 8,
+    },
+    periodButton: {height: 40},
+    periodPreview: {backgroundColor: '#eef2ff', padding: 12, borderRadius: 10},
+    datePair: {flexDirection: 'row', gap: 10},
+    dateField: {flex: 1},
     metaTag: {
         marginRight: 6,
         marginTop: 0,
@@ -1618,34 +1628,6 @@ const styles = StyleSheet.create({
         height: 76,
         paddingTop: 10,
         textAlignVertical: 'top',
-    },
-    modalActionRow: {
-        flexDirection: 'row',
-        marginTop: 20,
-    },
-    modalButton: {
-        flex: 1,
-        height: 44,
-        borderRadius: 11,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    modalCancel: {
-        backgroundColor: '#f1f5f9',
-        marginRight: 10,
-    },
-    modalConfirm: {
-        backgroundColor: '#4f6ef7',
-    },
-    modalCancelText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    modalConfirmText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#ffffff',
     },
     detailHeader: {
         flexDirection: 'row',

@@ -26,6 +26,9 @@ public class TodoDto {
     @Schema(description = "状态：CREATED 已创建（新增时默认）/ PROCESSING 办理中 / COMPLETED 已完结")
     private String status;
 
+    @Schema(description = "重复周期：ONCE 一次性（新增默认），WEEKLY 每周，MONTHLY 每月。更新省略时保留原周期，周期日期由服务器生成")
+    private String repeatType;
+
     @Schema(description = "分类（取自字典 todo_category 数组项）")
     @Size(max = 100, message = "待办分类不能超过 100 个字符")
     private String category;

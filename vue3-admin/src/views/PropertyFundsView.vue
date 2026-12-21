@@ -4,6 +4,7 @@ import {
   ElAlert,
   ElButton,
   ElCard,
+  ElDatePicker,
   ElDialog,
   ElEmpty,
   ElForm,
@@ -540,14 +541,15 @@ onMounted(() => {
           <el-form-item label="地点（可选）">
             <el-input v-model="transactionForm.location" maxlength="255" />
           </el-form-item>
-          <el-form-item label="日期时间（可选）">
+          <el-form-item label="记账时间（可选）">
             <el-date-picker
               v-model="transactionForm.occurredAt"
               type="datetime"
               clearable
-              value-format="YYYY-MM-DDTHH:mm:ss"
+              value-format="YYYY-MM-DD[T]HH:mm:ss"
               format="YYYY-MM-DD HH:mm"
-              placeholder="不填则使用当前时间"
+              time-format="HH:mm"
+              placeholder="默认使用提交时刻"
             />
           </el-form-item>
           <el-form-item label="证明图片链接（可选）" class="property-form-span">
@@ -582,7 +584,8 @@ onMounted(() => {
 .account-cell small, .staff-cell small { color: #8a94a6; }
 .balance-value { color: #1d7a59; font-variant-numeric: tabular-nums; }
 .property-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
-.property-form-grid :deep(.el-select), .property-form-grid :deep(.el-input-number) { width: 100%; }
+.property-form-grid :deep(.el-select), .property-form-grid :deep(.el-input-number),
+.property-form-grid :deep(.el-date-editor.el-input) { width: 100%; }
 .property-form-span { grid-column: 1 / -1; }
 .icon-editor { display: flex; align-items: center; gap: 8px; width: 100%; }
 .icon-editor :deep(.el-input) { flex: 1; }

@@ -196,21 +196,7 @@ export default function ChatPage({navigation}) {
         <View style={styles.container}>
             {convError ? <Text style={styles.errorText}>{convError}</Text> : null}
 
-            <ScrollView
-                style={styles.list}
-                contentContainerStyle={styles.listContent}
-                refreshControl={
-                    <RefreshControl
-                        refreshing={convRefreshing}
-                        onRefresh={() => {
-                            loadConversations(true);
-                            loadSystemSummary();
-                        }}
-                        tintColor="#4f6ef7"
-                        colors={['#4f6ef7']}
-                    />
-                }
-            >
+            <View style={styles.fixedNotice}>
                 <TouchableOpacity
                     style={styles.conversationRow}
                     onPress={() => navigation.navigate('SystemNoticePage')}
@@ -241,6 +227,22 @@ export default function ChatPage({navigation}) {
                     </View>
                 </TouchableOpacity>
 
+            </View>
+            <ScrollView
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={convRefreshing}
+                        onRefresh={() => {
+                            loadConversations(true);
+                            loadSystemSummary();
+                        }}
+                        tintColor="#4f6ef7"
+                        colors={['#4f6ef7']}
+                    />
+                }
+            >
                 {convLoading && !conversations.length ? (
                     <View style={styles.centerBox}>
                         <ActivityIndicator size="small" color="#4f6ef7" />
@@ -406,12 +408,13 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: '#b91c1c',
     },
+    fixedNotice: {paddingHorizontal: 12, paddingTop: 10},
     list: {
         flex: 1,
     },
     listContent: {
         paddingHorizontal: 12,
-        paddingTop: 10,
+        paddingTop: 8,
         paddingBottom: 96,
         gap: 8,
     },

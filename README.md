@@ -552,6 +552,18 @@
 
 ### 4.10 待办管理 `/api/todos`（`TodoController`）
 
+已有待办表的环境在升级后端前执行一次 `java-custom/src/main/resources/db/todo_repeat.sql`。新建数据库使用新版 `todo_management.sql` 即可。
+
+新建、编辑、列表与详情均支持 `repeatType`。新建时省略默认一次性，编辑时省略保留原周期。
+
+| repeatType | 日期范围 | 重置时间 |
+|---|---|---|
+| `ONCE` | 手动指定，可留空 | 不重置 |
+| `WEEKLY` | 本周一至周日 | 每周一零点 |
+| `MONTHLY` | 本月 1 日至月末 | 每月 1 日零点 |
+
+周期待办以 Java 服务器本地日期为准，忽略提交的起止日期。每日零点和服务启动时只更新已过期的周期待办，将原记录推进至当前周期并重置为 `CREATED`，不生成历史副本，也不重置绑定的项目事务。
+
 > 所有登录用户（管理员/职员）可用；服务层按 `owner_username + owner_user_type` 强制隔离，**仅创建人本人可查看与管理自己的待办**，非创建人访问单条待办统一返回 404「待办不存在」。SQL 需先执行 `project_task_management.sql` 再执行 `todo_management.sql`。
 
 | 方法 | 路径 | 说明 |

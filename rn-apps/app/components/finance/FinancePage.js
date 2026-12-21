@@ -6,10 +6,11 @@
  *  - 记账（资金增加/扣减，POST /api/property/funds/{id}/transactions）：右下角浮动按钮
  * 页面展示所有资金与资产的账目，不做本地假数据。
  */
+import FormDrawer from '../common/FormDrawer';
+import DateTimeField, {formatPickerValue} from '../common/DateTimeField';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
     ActivityIndicator,
-    Modal,
     RefreshControl,
     ScrollView,
     StyleSheet,
@@ -75,6 +76,8 @@ const createFundForm = () => ({
     fundId: null,
     direction: 'INCREASE',
     amount: '',
+    date: '',
+    time: '',
     categoryId: null,
     remark: '',
 });
@@ -102,6 +105,7 @@ export default function FinancePage() {
 
     // modalMode: 'createFund' | 'createAsset' | 'transactFund' | null
     const [modalMode, setModalMode] = useState(null);
+    const isLedger = modalMode === 'transactFund';
     const [submitting, setSubmitting] = useState(false);
     const [formError, setFormError] = useState('');
     const [fundForm, setFundForm] = useState(createFundForm());
@@ -237,11 +241,11 @@ export default function FinancePage() {
         });
     };
 
-    const closeModal = () => {
+    const closeModal = useCallback(() => {
         if (!submitting) {
             setModalMode(null);
         }
-    };
+    }, [submitting]);
 
     const handleFundAccountSubmit = async () => {
         setFormError('');
@@ -278,6 +282,16 @@ export default function FinancePage() {
         }
     };
 
+    const selectFundTime = (field, value) => {
+        const now = new Date();
+        setFundForm(prev => ({
+            ...prev,
+            date: prev.date || formatPickerValue(now, 'date'),
+            time: prev.time || formatPickerValue(now, 'time'),
+            [field]: value,
+        }));
+    };
+
     const handleFundSubmit = async () => {
         setFormError('');
         const fund = activeFunds.find(item => item.id === fundForm.fundId);
@@ -294,6 +308,8 @@ export default function FinancePage() {
         const payload = {
             action: fundForm.direction,
             amount: Math.round(amountNum * 100) / 100,
+            occurredAt: fundForm.date && fundForm.time
+                ? `${fundForm.date}T${fundForm.time}:00` : null,
         };
         if (fundForm.categoryId != null) {
             payload.categoryId = fundForm.categoryId;
@@ -407,18 +423,7 @@ export default function FinancePage() {
 
     return (
         <View style={styles.container}>
-            <ScrollView
-                style={styles.scroll}
-                contentContainerStyle={styles.content}
-                showsVerticalScrollIndicator={false}
-                refreshControl={
-                    <RefreshControl
-                        refreshing={refreshing}
-                        onRefresh={() => fetchAll(true)}
-                        title="正在刷新"
-                    />
-                }
-            >
+            <View style={styles.fixedHeader}>
                 {/* 资金与资产总览 */}
                 <View style={styles.overviewRow}>
                     <View style={styles.overviewCard}>
@@ -483,6 +488,20 @@ export default function FinancePage() {
                     </Text>
                 </TouchableOpacity>
 
+            </View>
+            <ScrollView
+                key={tab}
+                style={styles.scroll}
+                contentContainerStyle={styles.content}
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => fetchAll(true)}
+                        title="正在刷新"
+                    />
+                }
+            >
                 {loading ? (
                     <View style={styles.loadingBox}>
                         <ActivityIndicator color="#4f6ef7" />
@@ -691,397 +710,364 @@ export default function FinancePage() {
                 <Text style={styles.recordButtonText}>记账</Text>
             </TouchableOpacity>
 
-            {/* 弹窗：新建账户 / 新建资产 / 资金记账 */}
-            <Modal
+            {/* 底部抽屉：新建账户 / 新建资产 / 资金记账 */}
+            <FormDrawer
                 visible={modalMode != null}
-                transparent
-                animationType="fade"
-                onRequestClose={closeModal}
+                title={isLedger ? '资金记账' : modalMode === 'createFund' ? '新建账户' : '新建资产'}
+                subtitle={isLedger ? '选择账户，记录一笔收入或支出' : modalMode === 'createFund'
+                    ? '创建资金账户，初始余额为 0' : '登记一项资产，并生成资产操作流水'}
+                error={formError}
+                submitting={submitting}
+                submitDisabled={isLedger && activeFunds.length === 0}
+                onClose={closeModal}
+                onSubmit={isLedger ? handleFundSubmit : modalMode === 'createFund'
+                    ? handleFundAccountSubmit : handleAssetSubmit}
+                submitLabel={isLedger ? '保存记账' : modalMode === 'createFund' ? '创建账户' : '创建资产'}
             >
-                <View style={styles.modalMask}>
-                    <View style={styles.modalCard}>
-                        <ScrollView
-                            keyboardShouldPersistTaps="handled"
-                            showsVerticalScrollIndicator={false}
-                        >
-                            <Text style={styles.modalTitle}>
-                                {modalMode === 'createFund'
-                                    ? '新建账户'
-                                    : modalMode === 'transactFund'
-                                      ? '资金记账'
-                                      : '新建资产'}
+                {modalMode === 'createFund' ? (
+                    <>
+                        <Text style={styles.fieldLabel}>资金名称</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={fundAccountForm.name}
+                            onChangeText={value =>
+                                setFundAccountForm(prev => ({
+                                    ...prev,
+                                    name: value,
+                                }))
+                            }
+                            placeholder="请输入资金名称"
+                            placeholderTextColor="#94a3b8"
+                            maxLength={128}
+                        />
+
+                        <Text style={styles.fieldLabel}>账户名称（可选）</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={fundAccountForm.accountName}
+                            onChangeText={value =>
+                                setFundAccountForm(prev => ({
+                                    ...prev,
+                                    accountName: value,
+                                }))
+                            }
+                            placeholder="例如：工商银行基本户"
+                            placeholderTextColor="#94a3b8"
+                            maxLength={128}
+                        />
+
+                        <Text style={styles.fieldLabel}>账户号码（可选）</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={fundAccountForm.accountNumber}
+                            onChangeText={value =>
+                                setFundAccountForm(prev => ({
+                                    ...prev,
+                                    accountNumber: value,
+                                }))
+                            }
+                            placeholder="请输入账户号码"
+                            placeholderTextColor="#94a3b8"
+                            maxLength={128}
+                        />
+
+                        <Text style={styles.fieldLabel}>备注</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={fundAccountForm.remark}
+                            onChangeText={value =>
+                                setFundAccountForm(prev => ({
+                                    ...prev,
+                                    remark: value,
+                                }))
+                            }
+                            placeholder="可填写账户说明"
+                            placeholderTextColor="#94a3b8"
+                            maxLength={500}
+                        />
+                    </>
+                ) : modalMode === 'transactFund' ? (
+                    <>
+                        <Text style={styles.fieldLabel}>资金账户</Text>
+                        {activeFunds.length === 0 ? (
+                            <Text style={styles.modalHint}>
+                                暂无可用资金账户，请先点击「新建账户」创建
                             </Text>
-                            <Text style={styles.modalSubtitle}>
-                                {modalMode === 'createFund'
-                                    ? '创建资金账户，初始余额为 0'
-                                    : modalMode === 'transactFund'
-                                      ? '对资金账户进行增加或扣减，并记录资金流水'
-                                      : '登记一项资产，并生成资产操作流水'}
-                            </Text>
-
-                            {modalMode === 'createFund' ? (
-                                <>
-                                    <Text style={styles.fieldLabel}>资金名称</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={fundAccountForm.name}
-                                        onChangeText={value =>
-                                            setFundAccountForm(prev => ({
-                                                ...prev,
-                                                name: value,
-                                            }))
-                                        }
-                                        placeholder="请输入资金名称"
-                                        placeholderTextColor="#94a3b8"
-                                        maxLength={128}
-                                    />
-
-                                    <Text style={styles.fieldLabel}>账户名称（可选）</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={fundAccountForm.accountName}
-                                        onChangeText={value =>
-                                            setFundAccountForm(prev => ({
-                                                ...prev,
-                                                accountName: value,
-                                            }))
-                                        }
-                                        placeholder="例如：工商银行基本户"
-                                        placeholderTextColor="#94a3b8"
-                                        maxLength={128}
-                                    />
-
-                                    <Text style={styles.fieldLabel}>账户号码（可选）</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={fundAccountForm.accountNumber}
-                                        onChangeText={value =>
-                                            setFundAccountForm(prev => ({
-                                                ...prev,
-                                                accountNumber: value,
-                                            }))
-                                        }
-                                        placeholder="请输入账户号码"
-                                        placeholderTextColor="#94a3b8"
-                                        maxLength={128}
-                                    />
-
-                                    <Text style={styles.fieldLabel}>备注</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={fundAccountForm.remark}
-                                        onChangeText={value =>
-                                            setFundAccountForm(prev => ({
-                                                ...prev,
-                                                remark: value,
-                                            }))
-                                        }
-                                        placeholder="可填写账户说明"
-                                        placeholderTextColor="#94a3b8"
-                                        maxLength={500}
-                                    />
-                                </>
-                            ) : modalMode === 'transactFund' ? (
-                                <>
-                                    <Text style={styles.fieldLabel}>资金账户</Text>
-                                    {activeFunds.length === 0 ? (
-                                        <Text style={styles.modalHint}>
-                                            暂无可用资金账户，请先点击「新建账户」创建
-                                        </Text>
-                                    ) : (
-                                        <View style={styles.chipRow}>
-                                            {activeFunds.map(fund => {
-                                                const active = fundForm.fundId === fund.id;
-                                                return (
-                                                    <TouchableOpacity
-                                                        key={fund.id}
-                                                        style={[
-                                                            styles.chip,
-                                                            active && styles.chipActive,
-                                                        ]}
-                                                        onPress={() =>
-                                                            setFundForm(prev => ({
-                                                                ...prev,
-                                                                fundId: fund.id,
-                                                            }))
-                                                        }
-                                                        activeOpacity={0.8}
-                                                    >
-                                                        <Text
-                                                            style={[
-                                                                styles.chipText,
-                                                                active &&
-                                                                    styles.chipTextActive,
-                                                            ]}
-                                                        >
-                                                            {fund.name}
-                                                        </Text>
-                                                    </TouchableOpacity>
-                                                );
-                                            })}
-                                        </View>
-                                    )}
-
-                                    <Text style={styles.fieldLabel}>收支方向</Text>
-                                    <View style={styles.kindRow}>
+                        ) : (
+                            <View style={styles.chipRow}>
+                                {activeFunds.map(fund => {
+                                    const active = fundForm.fundId === fund.id;
+                                    return (
                                         <TouchableOpacity
+                                            key={fund.id}
                                             style={[
-                                                styles.kindChip,
-                                                fundForm.direction === 'INCREASE' &&
-                                                    styles.kindChipIncomeActive,
+                                                styles.chip,
+                                                active && styles.chipActive,
                                             ]}
                                             onPress={() =>
                                                 setFundForm(prev => ({
                                                     ...prev,
-                                                    direction: 'INCREASE',
+                                                    fundId: fund.id,
                                                 }))
                                             }
                                             activeOpacity={0.8}
                                         >
                                             <Text
                                                 style={[
-                                                    styles.kindChipText,
-                                                    fundForm.direction === 'INCREASE' &&
-                                                        styles.kindChipTextActive,
+                                                    styles.chipText,
+                                                    active &&
+                                                        styles.chipTextActive,
                                                 ]}
                                             >
-                                                增加
+                                                {fund.name}
                                             </Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.kindChip,
-                                                fundForm.direction === 'DECREASE' &&
-                                                    styles.kindChipExpenseActive,
-                                            ]}
-                                            onPress={() =>
-                                                setFundForm(prev => ({
-                                                    ...prev,
-                                                    direction: 'DECREASE',
-                                                }))
-                                            }
-                                            activeOpacity={0.8}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.kindChipText,
-                                                    fundForm.direction === 'DECREASE' &&
-                                                        styles.kindChipTextActive,
-                                                ]}
-                                            >
-                                                扣减
-                                            </Text>
-                                        </TouchableOpacity>
-                                    </View>
+                                    );
+                                })}
+                            </View>
+                        )}
 
-                                    <Text style={styles.fieldLabel}>金额（元）</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={fundForm.amount}
-                                        onChangeText={value =>
-                                            setFundForm(prev => ({...prev, amount: value}))
-                                        }
-                                        placeholder="0.00"
-                                        placeholderTextColor="#94a3b8"
-                                        keyboardType="numeric"
-                                    />
-
-                                    <Text style={styles.fieldLabel}>分类（可选）</Text>
-                                    {categories.length === 0 ? (
-                                        <Text style={styles.modalHint}>暂无启用中的资金分类</Text>
-                                    ) : (
-                                        <View style={styles.chipRow}>
-                                            <TouchableOpacity
-                                                style={[
-                                                    styles.chip,
-                                                    fundForm.categoryId == null &&
-                                                        styles.chipActive,
-                                                ]}
-                                                onPress={() =>
-                                                    setFundForm(prev => ({
-                                                        ...prev,
-                                                        categoryId: null,
-                                                    }))
-                                                }
-                                                activeOpacity={0.8}
-                                            >
-                                                <Text
-                                                    style={[
-                                                        styles.chipText,
-                                                        fundForm.categoryId == null &&
-                                                            styles.chipTextActive,
-                                                    ]}
-                                                >
-                                                    不指定
-                                                </Text>
-                                            </TouchableOpacity>
-                                            {categories.map(item => {
-                                                const active =
-                                                    fundForm.categoryId === item.id;
-                                                return (
-                                                    <TouchableOpacity
-                                                        key={item.id}
-                                                        style={[
-                                                            styles.chip,
-                                                            active && styles.chipActive,
-                                                        ]}
-                                                        onPress={() =>
-                                                            setFundForm(prev => ({
-                                                                ...prev,
-                                                                categoryId: item.id,
-                                                            }))
-                                                        }
-                                                        activeOpacity={0.8}
-                                                    >
-                                                        <Text
-                                                            style={[
-                                                                styles.chipText,
-                                                                active &&
-                                                                    styles.chipTextActive,
-                                                            ]}
-                                                        >
-                                                            {item.name}
-                                                        </Text>
-                                                    </TouchableOpacity>
-                                                );
-                                            })}
-                                        </View>
-                                    )}
-
-                                    <Text style={styles.fieldLabel}>备注</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={fundForm.remark}
-                                        onChangeText={value =>
-                                            setFundForm(prev => ({...prev, remark: value}))
-                                        }
-                                        placeholder="可填写用途说明"
-                                        placeholderTextColor="#94a3b8"
-                                        maxLength={500}
-                                    />
-                                </>
-                            ) : (
-                                <>
-                                    <Text style={styles.fieldLabel}>资产名称</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={assetForm.name}
-                                        onChangeText={value =>
-                                            setAssetForm(prev => ({...prev, name: value}))
-                                        }
-                                        placeholder="请输入资产名称"
-                                        placeholderTextColor="#94a3b8"
-                                        maxLength={128}
-                                    />
-
-                                    <Text style={styles.fieldLabel}>资产分类（可选）</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={assetForm.category}
-                                        onChangeText={value =>
-                                            setAssetForm(prev => ({...prev, category: value}))
-                                        }
-                                        placeholder="如：办公设备、车辆"
-                                        placeholderTextColor="#94a3b8"
-                                        maxLength={100}
-                                    />
-
-                                    <Text style={styles.fieldLabel}>预估价值（元）</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={assetForm.estimatedValue}
-                                        onChangeText={value =>
-                                            setAssetForm(prev => ({
-                                                ...prev,
-                                                estimatedValue: value,
-                                            }))
-                                        }
-                                        placeholder="0.00"
-                                        placeholderTextColor="#94a3b8"
-                                        keyboardType="numeric"
-                                    />
-
-                                    <Text style={styles.fieldLabel}>购入价（元，可选）</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={assetForm.purchasePrice}
-                                        onChangeText={value =>
-                                            setAssetForm(prev => ({
-                                                ...prev,
-                                                purchasePrice: value,
-                                            }))
-                                        }
-                                        placeholder="0.00"
-                                        placeholderTextColor="#94a3b8"
-                                        keyboardType="numeric"
-                                    />
-
-                                    <Text style={styles.fieldLabel}>备注</Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        value={assetForm.remark}
-                                        onChangeText={value =>
-                                            setAssetForm(prev => ({...prev, remark: value}))
-                                        }
-                                        placeholder="可填写资产说明"
-                                        placeholderTextColor="#94a3b8"
-                                        maxLength={500}
-                                    />
-                                </>
-                            )}
-
-                            {formError ? (
-                                <View style={[styles.errorBox, {marginTop: 12, marginBottom: 0}]}>
-                                    <Text style={styles.errorText}>{formError}</Text>
-                                </View>
-                            ) : null}
-
-                            <View style={styles.modalActionRow}>
-                                <TouchableOpacity
-                                    style={[styles.modalButton, styles.modalCancel]}
-                                    onPress={closeModal}
-                                    disabled={submitting}
-                                    activeOpacity={0.8}
+                        <Text style={styles.fieldLabel}>收支方向</Text>
+                        <View style={styles.kindRow}>
+                            <TouchableOpacity
+                                style={[
+                                    styles.kindChip,
+                                    fundForm.direction === 'INCREASE' &&
+                                        styles.kindChipIncomeActive,
+                                ]}
+                                onPress={() =>
+                                    setFundForm(prev => ({
+                                        ...prev,
+                                        direction: 'INCREASE',
+                                    }))
+                                }
+                                activeOpacity={0.8}
+                            >
+                                <Text
+                                    style={[
+                                        styles.kindChipText,
+                                        fundForm.direction === 'INCREASE' &&
+                                            styles.kindChipTextActive,
+                                    ]}
                                 >
-                                    <Text style={styles.modalCancelText}>取消</Text>
+                                    增加
+                                </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[
+                                    styles.kindChip,
+                                    fundForm.direction === 'DECREASE' &&
+                                        styles.kindChipExpenseActive,
+                                ]}
+                                onPress={() =>
+                                    setFundForm(prev => ({
+                                        ...prev,
+                                        direction: 'DECREASE',
+                                    }))
+                                }
+                                activeOpacity={0.8}
+                            >
+                                <Text
+                                    style={[
+                                        styles.kindChipText,
+                                        fundForm.direction === 'DECREASE' &&
+                                            styles.kindChipTextActive,
+                                    ]}
+                                >
+                                    扣减
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        <Text style={styles.fieldLabel}>金额（元）</Text>
+                        <TextInput
+                            style={[styles.input, styles.amountInput]}
+                            value={fundForm.amount}
+                            onChangeText={value =>
+                                setFundForm(prev => ({...prev, amount: value}))
+                            }
+                            placeholder="0.00"
+                            placeholderTextColor="#94a3b8"
+                            keyboardType="decimal-pad"
+                        />
+
+                        <View style={styles.timeHeading}>
+                            <Text style={styles.fieldLabel}>记账时间（可选）</Text>
+                            {fundForm.date ? (
+                                <TouchableOpacity
+                                    onPress={() => setFundForm(prev => ({...prev, date: '', time: ''}))}
+                                    disabled={submitting}
+                                    accessibilityRole="button"
+                                    hitSlop={8}
+                                >
+                                    <Text style={styles.resetTime}>恢复默认</Text>
                                 </TouchableOpacity>
+                            ) : <Text style={styles.modalHint}>默认使用提交时刻</Text>}
+                        </View>
+                        <View style={styles.timeFields}>
+                            <View style={styles.timeField}>
+                                <DateTimeField
+                                    label="记账日期"
+                                    value={fundForm.date}
+                                    disabled={submitting}
+                                    onChange={value => selectFundTime('date', value)}
+                                />
+                            </View>
+                            <View style={styles.timeField}>
+                                <DateTimeField
+                                    label="记账时间"
+                                    mode="time"
+                                    value={fundForm.time}
+                                    disabled={submitting}
+                                    onChange={value => selectFundTime('time', value)}
+                                />
+                            </View>
+                        </View>
+
+                        <Text style={styles.fieldLabel}>分类（可选）</Text>
+                        {categories.length === 0 ? (
+                            <Text style={styles.modalHint}>暂无启用中的资金分类</Text>
+                        ) : (
+                            <View style={styles.chipRow}>
                                 <TouchableOpacity
                                     style={[
-                                        styles.modalButton,
-                                        styles.modalConfirm,
-                                        submitting && {opacity: 0.65},
+                                        styles.chip,
+                                        fundForm.categoryId == null &&
+                                            styles.chipActive,
                                     ]}
-                                    onPress={
-                                        modalMode === 'createFund'
-                                            ? handleFundAccountSubmit
-                                            : modalMode === 'transactFund'
-                                              ? handleFundSubmit
-                                              : handleAssetSubmit
+                                    onPress={() =>
+                                        setFundForm(prev => ({
+                                            ...prev,
+                                            categoryId: null,
+                                        }))
                                     }
-                                    disabled={
-                                        submitting ||
-                                        (modalMode === 'transactFund' &&
-                                            activeFunds.length === 0)
-                                    }
-                                    activeOpacity={0.85}
+                                    activeOpacity={0.8}
                                 >
-                                    {submitting ? (
-                                        <ActivityIndicator size="small" color="#ffffff" />
-                                    ) : (
-                                        <Text style={styles.modalConfirmText}>
-                                            {modalMode === 'transactFund'
-                                                ? '保存记账'
-                                                : modalMode === 'createFund'
-                                                  ? '创建账户'
-                                                  : '创建资产'}
-                                        </Text>
-                                    )}
+                                    <Text
+                                        style={[
+                                            styles.chipText,
+                                            fundForm.categoryId == null &&
+                                                styles.chipTextActive,
+                                        ]}
+                                    >
+                                        不指定
+                                    </Text>
                                 </TouchableOpacity>
+                                {categories.map(item => {
+                                    const active =
+                                        fundForm.categoryId === item.id;
+                                    return (
+                                        <TouchableOpacity
+                                            key={item.id}
+                                            style={[
+                                                styles.chip,
+                                                active && styles.chipActive,
+                                            ]}
+                                            onPress={() =>
+                                                setFundForm(prev => ({
+                                                    ...prev,
+                                                    categoryId: item.id,
+                                                }))
+                                            }
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.chipText,
+                                                    active &&
+                                                        styles.chipTextActive,
+                                                ]}
+                                            >
+                                                {item.name}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
                             </View>
-                        </ScrollView>
-                    </View>
-                </View>
-            </Modal>
+                        )}
+
+                        <Text style={styles.fieldLabel}>备注</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={fundForm.remark}
+                            onChangeText={value =>
+                                setFundForm(prev => ({...prev, remark: value}))
+                            }
+                            placeholder="可填写用途说明"
+                            placeholderTextColor="#94a3b8"
+                            maxLength={500}
+                        />
+                    </>
+                ) : (
+                    <>
+                        <Text style={styles.fieldLabel}>资产名称</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={assetForm.name}
+                            onChangeText={value =>
+                                setAssetForm(prev => ({...prev, name: value}))
+                            }
+                            placeholder="请输入资产名称"
+                            placeholderTextColor="#94a3b8"
+                            maxLength={128}
+                        />
+
+                        <Text style={styles.fieldLabel}>资产分类（可选）</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={assetForm.category}
+                            onChangeText={value =>
+                                setAssetForm(prev => ({...prev, category: value}))
+                            }
+                            placeholder="如：办公设备、车辆"
+                            placeholderTextColor="#94a3b8"
+                            maxLength={100}
+                        />
+
+                        <Text style={styles.fieldLabel}>预估价值（元）</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={assetForm.estimatedValue}
+                            onChangeText={value =>
+                                setAssetForm(prev => ({
+                                    ...prev,
+                                    estimatedValue: value,
+                                }))
+                            }
+                            placeholder="0.00"
+                            placeholderTextColor="#94a3b8"
+                            keyboardType="numeric"
+                        />
+
+                        <Text style={styles.fieldLabel}>购入价（元，可选）</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={assetForm.purchasePrice}
+                            onChangeText={value =>
+                                setAssetForm(prev => ({
+                                    ...prev,
+                                    purchasePrice: value,
+                                }))
+                            }
+                            placeholder="0.00"
+                            placeholderTextColor="#94a3b8"
+                            keyboardType="numeric"
+                        />
+
+                        <Text style={styles.fieldLabel}>备注</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={assetForm.remark}
+                            onChangeText={value =>
+                                setAssetForm(prev => ({...prev, remark: value}))
+                            }
+                            placeholder="可填写资产说明"
+                            placeholderTextColor="#94a3b8"
+                            maxLength={500}
+                        />
+                    </>
+                )}
+            </FormDrawer>
         </View>
     );
 }
@@ -1094,9 +1080,12 @@ const styles = StyleSheet.create({
     scroll: {
         flex: 1,
     },
-    content: {
+    fixedHeader: {
         paddingHorizontal: 12,
         paddingTop: 10,
+    },
+    content: {
+        paddingHorizontal: 12,
         paddingBottom: 96,
     },
     recordButton: {
@@ -1376,32 +1365,7 @@ const styles = StyleSheet.create({
         color: '#94a3b8',
         textAlign: 'center',
     },
-    modalMask: {
-        flex: 1,
-        backgroundColor: 'rgba(15, 23, 42, 0.45)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 22,
-        paddingVertical: 40,
-    },
-    modalCard: {
-        width: '100%',
-        maxWidth: 420,
-        maxHeight: '100%',
-        backgroundColor: '#ffffff',
-        borderRadius: 18,
-        padding: 20,
-    },
-    modalTitle: {
-        fontSize: 17,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    modalSubtitle: {
-        marginTop: 4,
-        fontSize: 12,
-        color: '#64748b',
-    },
+    amountInput: {height: 56, fontSize: 24, fontWeight: '600', color: '#172033'},
     modalHint: {
         fontSize: 12,
         color: '#94a3b8',
@@ -1414,6 +1378,10 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         color: '#334155',
     },
+    timeHeading: {flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between'},
+    timeFields: {flexDirection: 'row', gap: 12},
+    timeField: {flex: 1},
+    resetTime: {fontSize: 13, fontWeight: '600', color: '#405ce0'},
     kindRow: {
         flexDirection: 'row',
         backgroundColor: '#e8ecf7',
@@ -1479,34 +1447,5 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         fontSize: 14,
         color: '#0f172a',
-    },
-    modalActionRow: {
-        flexDirection: 'row',
-        marginTop: 20,
-        marginBottom: 4,
-    },
-    modalButton: {
-        flex: 1,
-        height: 44,
-        borderRadius: 11,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    modalCancel: {
-        backgroundColor: '#f1f5f9',
-        marginRight: 10,
-    },
-    modalConfirm: {
-        backgroundColor: '#4f6ef7',
-    },
-    modalCancelText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    modalConfirmText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#ffffff',
     },
 });

@@ -95,11 +95,7 @@ export default function MyPage({navigation}) {
 
     return (
         <View style={styles.container}>
-            <ScrollView
-                style={styles.scroll}
-                contentContainerStyle={styles.content}
-                showsVerticalScrollIndicator={false}
-            >
+            <View style={styles.fixedHeader}>
                 {/* 个人信息卡 */}
                 <View style={styles.profileCard}>
                     <View style={styles.avatar}>
@@ -122,6 +118,12 @@ export default function MyPage({navigation}) {
                     </View>
                 </View>
 
+            </View>
+            <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={styles.content}
+                showsVerticalScrollIndicator={false}
+            >
                 {loading ? (
                     <View style={styles.loadingBox}>
                         <ActivityIndicator color="#4f6ef7" />
@@ -245,9 +247,12 @@ const styles = StyleSheet.create({
     scroll: {
         flex: 1,
     },
-    content: {
+    fixedHeader: {
         paddingHorizontal: 12,
         paddingTop: 10,
+    },
+    content: {
+        paddingHorizontal: 12,
         paddingBottom: 18,
     },
     profileCard: {

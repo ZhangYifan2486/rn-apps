@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS `biz_todo` (
     `title` VARCHAR(200) NOT NULL COMMENT '待办标题',
     `description` TEXT DEFAULT NULL COMMENT '待办详情/描述',
     `status` VARCHAR(20) NOT NULL DEFAULT 'CREATED' COMMENT '状态：CREATED 已创建 / PROCESSING 办理中 / COMPLETED 已完结',
+    `repeat_type` VARCHAR(10) NOT NULL DEFAULT 'ONCE' COMMENT 'ONCE 一次性 / WEEKLY 每周 / MONTHLY 每月',
     `category` VARCHAR(100) DEFAULT NULL COMMENT '分类（取自字典 todo_category 数组）',
     `image_url` VARCHAR(500) DEFAULT NULL COMMENT '图片地址：上传的 /public/todo-images/... 或外部链接',
     `start_date` DATE DEFAULT NULL COMMENT '开始日期',
@@ -19,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `biz_todo` (
     PRIMARY KEY (`id`),
     KEY `idx_biz_todo_owner` (`owner_username`, `owner_user_type`),
     KEY `idx_biz_todo_status` (`status`),
+    KEY `idx_biz_todo_repeat_end` (`repeat_type`, `end_date`),
     KEY `idx_biz_todo_category` (`category`),
     KEY `idx_biz_todo_task` (`task_id`),
     CONSTRAINT `fk_biz_todo_task` FOREIGN KEY (`task_id`) REFERENCES `project_task` (`id`)

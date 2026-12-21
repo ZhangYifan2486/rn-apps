@@ -2,6 +2,9 @@
 # application.yml 已被 .gitignore 忽略，请勿将真实密码/密钥提交到仓库
 
 spring:
+  main:
+    banner-mode: console
+    log-startup-info: false
   application:
     name: java-custom
 
@@ -64,10 +67,14 @@ mybatis-plus:
 server:
   port: 8080
 
-# 日志级别：排查数据库连接问题时把 Hikari 调到 DEBUG，问题解决后可删掉这段
 logging:
+  charset:
+    console: UTF-8
   level:
-    com.zaxxer.hikari: DEBUG
+    root: WARN
+    com.example.javacustom: INFO
+  pattern:
+    console: '%d{HH:mm:ss} %-5level %logger{0} - %msg%n'
 
 # 应用自定义配置
 app:
